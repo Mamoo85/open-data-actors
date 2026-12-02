@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Track WARN layoff notices in Python</title><meta name="description" content="Pull WARN Act layoff and closure notices from state sources with Python, check how fresh each state&#x27;s feed is, and send daily alerts to Slack."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/track-warn-layoff-notices-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Track WARN layoff notices in Python"><meta property="og:description" content="Pull WARN Act layoff and closure notices from state sources with Python, check how fresh each state&#x27;s feed is, and send daily alerts to Slack."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/track-warn-layoff-notices-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Track WARN layoff notices in Python", "datePublished": "2026-12-02", "description": "Pull WARN Act layoff and closure notices from state sources with Python, check how fresh each state's feed is, and send daily alerts to Slack.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/track-warn-layoff-notices-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Track WARN layoff notices in Python"><meta name="twitter:description" content="Pull WARN Act layoff and closure notices from state sources with Python, check how fresh each state&#x27;s feed is, and send daily alerts to Slack."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Track WARN layoff notices in Python</h1>
+<p>Under the federal WARN Act, employers with 100 or more employees generally have to give 60 days' notice before a plant closing or mass layoff. The notice goes to the state, and many states publish what they receive. That makes WARN notices one of the earliest public signals that a company is cutting jobs, often before the news reports it.</p>
+<p>This guide shows two ways to get the notices into Python: straight from one state's open-data feed (free, no account), and from 11 states at once through an Apify actor I maintain. It ends with a daily Slack alert that only posts notices you have not seen yet.</p>
+<h2>What 30 days of notices looks like</h2>
+<p>I pulled every notice with a notice date between 2 November and 2 December 2026 from the 11 states the actor covers:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Notices</th>
+<th>Workers affected</th>
+<th>Newest notice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>California</td>
+<td>161</td>
+<td>5,417</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td>Maryland</td>
+<td>8</td>
+<td>752</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td>Michigan</td>
+<td>6</td>
+<td>823</td>
+<td>2026-11-20</td>
+</tr>
+<tr>
+<td>Wisconsin</td>
+<td>6</td>
+<td>401</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td>Virginia</td>
+<td>5</td>
+<td>674</td>
+<td>2026-12-02</td>
+</tr>
+<tr>
+<td>Washington</td>
+<td>5</td>
+<td>853</td>
+<td>2026-12-02</td>
+</tr>
+<tr>
+<td>Illinois</td>
+<td>2</td>
+<td>194</td>
+<td>2026-12-01</td>
+</tr>
+<tr>
+<td>North Carolina</td>
+<td>2</td>
+<td>130</td>
+<td>2026-12-01</td>
+</tr>
+<tr>
+<td>Pennsylvania</td>
+<td>1</td>
+<td>53</td>
+<td>2026-12-01</td>
+</tr>
+<tr>
+<td>Texas</td>
+<td>0</td>
+<td>0</td>
+<td>see below</td>
+</tr>
+</tbody>
+</table>
+<p>That is 198 notices covering 9,730 workers (two extra rows came from Oregon's tracker, which also lists multi-state employers' notices in Indiana and Idaho). The largest were Qualcomm in California (442 workers), the Westin Seattle's payroll company (423), Owens &amp; Minor's Avid Medical unit in Virginia (419) and Dole Packaged Foods in California (404).</p>
+<p>Two things stand out. California dominates because it is large and its EDD report is detailed. And Texas shows zero, which is not because nobody in Texas laid anyone off.</p>
+<h2>Option A: one state, straight from the source</h2>
+<p>Texas publishes WARN notices on its Socrata open-data portal, so you can query it with plain <code>requests</code>:</p>
+<pre><code class="language-python">import datetime as dt
+import requests
+
+DATASET = &quot;https://data.texas.gov/resource/8w53-c4f6.json&quot;
+META = &quot;https://data.texas.gov/api/views/8w53-c4f6.json&quot;
+
+since = (dt.date.today() - dt.timedelta(days=180)).isoformat()
+rows = requests.get(DATASET, params={
+    &quot;$where&quot;: f&quot;notice_date &gt;= '{since}'&quot;,
+    &quot;$order&quot;: &quot;notice_date DESC&quot;,
+    &quot;$limit&quot;: 1000,
+}, timeout=30).json()
+
+updated = requests.get(META, timeout=30).json()[&quot;rowsUpdatedAt&quot;]
+print(&quot;Texas feed last updated:&quot;, dt.datetime.fromtimestamp(updated, dt.timezone.utc).date())
+print(len(rows), &quot;notices since&quot;, since)
+for r in rows[:5]:
+    print(r[&quot;notice_date&quot;][:10], r.get(&quot;city_name&quot;), r.get(&quot;total_layoff_number&quot;), r[&quot;job_site_name&quot;])
+</code></pre>
+<p>On 2 December 2026 this printed:</p>
+<pre><code>Texas feed last updated: 2026-07-07
+8 notices since 2026-06-05
+2026-06-23 Plano 244 JPMorgan Chase &amp; Co.
+2026-06-16 Lewisville 90 KUEHNE + NAGEL (KN) 2026
+2026-06-12 Tyler 85 Fortrex (John Soules Foods, Inc.)
+2026-06-12 De Soto 74 First Student (DeSoto I.S.D.)
+2026-06-12 Dallas 67 SAKS GLOBAL (Neiman Marcus)
+</code></pre>
+<p><strong>The lesson: always check freshness.</strong> The Texas dataset had not been updated for five months, so any alert built on it would have stayed silent. Socrata exposes <code>rowsUpdatedAt</code> in the dataset metadata. Log it on every run and alert when it gets old.</p>
+<p>Option A is the right call if you need one state that publishes clean data. It gets harder from the second state on: California posts an Excel report, Washington has a search form, Pennsylvania lists notices by month, and each uses its own columns, date formats and company spellings.</p>
+<h2>Option B: 11 states, one schema</h2>
+<p>The <a href="https://apify.com/transparent_meteorite/warn-layoff-alerts?fpr=rnmakg">WARN Layoff Notices Scraper</a> reads the California, Texas, Washington, Oregon, Maryland, Virginia, North Carolina, Michigan, Illinois, Pennsylvania and Wisconsin sources and returns one normalized row per notice. You call it with the official <code>apify-client</code> package:</p>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/warn-layoff-alerts&quot;).call(run_input={
+    &quot;states&quot;: [&quot;CA&quot;, &quot;WA&quot;, &quot;VA&quot;, &quot;MI&quot;],
+    &quot;daysBack&quot;: 30,
+    &quot;minAffectedWorkers&quot;: 100,
+    &quot;maxResults&quot;: 200,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+notices = list(client.dataset(dataset_id).iterate_items())
+
+for n in notices[:5]:
+    print(n[&quot;notice_date&quot;], n[&quot;state&quot;], n[&quot;layoff_count&quot;], n[&quot;company&quot;], n[&quot;is_closure&quot;])
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>Every row has the same fields: <code>company, city, county, state, layoff_count, notice_date, layoff_date, is_closure, layoff_type, size_bucket, source_url</code>, plus a cleaned employer name and the days between notice and layoff. It costs $0.00093 per notice on the Apify free plan, so the 198-notice pull above cost about 18 cents, and the free plan's monthly credit covers several thousand notices.</p>
+<h2>Slice it with pandas</h2>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.DataFrame(notices)
+df[&quot;notice_date&quot;] = pd.to_datetime(df[&quot;notice_date&quot;])
+
+# Closures only, biggest first
+print(df[df[&quot;is_closure&quot;]].nlargest(10, &quot;layoff_count&quot;)[[&quot;company&quot;, &quot;state&quot;, &quot;layoff_count&quot;]])
+
+# Workers affected per state per week
+weekly = df.groupby([&quot;state&quot;, pd.Grouper(key=&quot;notice_date&quot;, freq=&quot;W&quot;)])[&quot;layoff_count&quot;].sum()
+print(weekly.unstack(0).fillna(0).astype(int))
+</code></pre>
+<p>In the 30-day sample, 50 of the 198 notices were marked as closures rather than layoffs. That matters if you sell to the business (a closing site needs liquidation, not outplacement) or to the workers.</p>
+<h2>Daily alerts that never repeat</h2>
+<p>For an alert, you want only notices you have not seen. The actor has an <code>onlyNewSinceLastRun</code> input that remembers what earlier runs delivered (matched on employer, notice date and city), so a schedule never returns or charges for the same notice twice.</p>
+<p>The <a href="https://github.com/Mamoo85/warn-layoff-alerts-python">warn-layoff-alerts-python</a> repo wraps all of this in one script with a Slack option:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python warn_alerts.py --states CA WA VA MI --days 7 --min-workers 50 --new-only \
+    --slack-webhook &quot;$SLACK_WEBHOOK_URL&quot;
+</code></pre>
+<p>It also includes a GitHub Actions workflow that runs it every weekday morning.</p>
+<h2>Limits worth knowing</h2>
+<ul>
+<li><strong>Not every state publishes.</strong> New York and New Jersey have no clean machine-readable list, so they are not covered. Many smaller states publish PDFs only.</li>
+<li><strong>Freshness varies.</strong> As the Texas example shows, a state's feed can stall for months. Pennsylvania lists notices by month, so its <code>notice_date</code> is the first of the month.</li>
+<li><strong>A notice is not a final number.</strong> Employers sometimes revise or withdraw notices, and some states list the same event under several site names.</li>
+<li><strong>Thresholds differ.</strong> Some states have their own "mini-WARN" laws with lower thresholds, so a small notice in one state may not have been required in another.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the WARN Layoff Notices Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The code was run and the figures were computed on 2 December 2026.</em></p>
+</body></html>

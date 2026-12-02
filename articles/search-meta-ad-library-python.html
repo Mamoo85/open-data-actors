@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Search the Meta Ad Library from Python</title><meta name="description" content="Pull Facebook and Instagram ads from the public Meta Ad Library into Python, find who advertises most and which ads run longest, and watch competitors for new ads."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/search-meta-ad-library-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Search the Meta Ad Library from Python"><meta property="og:description" content="Pull Facebook and Instagram ads from the public Meta Ad Library into Python, find who advertises most and which ads run longest, and watch competitors for new ads."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/search-meta-ad-library-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Search the Meta Ad Library from Python", "datePublished": "2026-12-02", "description": "Pull Facebook and Instagram ads from the public Meta Ad Library into Python, find who advertises most and which ads run longest, and watch competitors for new ads.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/search-meta-ad-library-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Search the Meta Ad Library from Python"><meta name="twitter:description" content="Pull Facebook and Instagram ads from the public Meta Ad Library into Python, find who advertises most and which ads run longest, and watch competitors for new ads."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Search the Meta Ad Library from Python</h1>
+<p>The <a href="https://www.facebook.com/ads/library/">Meta Ad Library</a> shows every active ad running on Facebook, Instagram, Messenger, Threads and the Audience Network. It is one of the best free sources for competitor research: you can see a brand's current creatives, copy, offers and landing pages. What it does not have is an export button.</p>
+<p>This guide gets those ads into Python, then answers three practical questions with pandas: who advertises most in a niche, which ads have been running longest, and what is new since yesterday.</p>
+<h2>Why not the official API?</h2>
+<p>Meta does have an <a href="https://www.facebook.com/ads/library/api">Ad Library API</a>, but it is built for transparency research, not marketing:</p>
+<ul>
+<li>You need a verified developer identity to use it.</li>
+<li>It returns ads about social issues, elections or politics. Ordinary commercial ads are only returned for ads delivered in the EU.</li>
+</ul>
+<p>So for "what ads is HelloFresh running in the US right now", the API is not an option. The public website is, and that is what the <a href="https://apify.com/transparent_meteorite/meta-ad-library?fpr=rnmakg">Meta Ad Library Scraper</a> (an Apify actor I maintain) reads.</p>
+<h2>Pull ads for a keyword</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/meta-ad-library&quot;).call(run_input={
+    &quot;searchTerms&quot;: [&quot;meal kit&quot;],
+    &quot;country&quot;: &quot;US&quot;,
+    &quot;activeStatus&quot;: &quot;active&quot;,
+    &quot;maxItems&quot;: 40,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+ads = list(client.dataset(dataset_id).iterate_items())
+print(len(ads), &quot;ads&quot;)
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>Each ad comes back as one row with <code>pageName</code>, <code>pageId</code>, <code>bodyText</code>, <code>title</code>, <code>linkUrl</code>, <code>ctaText</code>, <code>startDate</code>, <code>daysRunning</code>, <code>platforms</code>, <code>mediaType</code>, <code>imageUrls</code>, <code>videoUrls</code>, <code>variationsCount</code> and a <code>libraryUrl</code> back to the ad. You can also pass <code>pageIds</code> to get every ad one advertiser runs, or paste filtered Ad Library URLs.</p>
+<p>Cost: $0.00057 per ad on the Apify free plan plus $0.00005 per run, so these 40 ads cost about 2 cents.</p>
+<h2>What 40 "meal kit" ads showed</h2>
+<p>I ran exactly that on 2 December 2026. Then:</p>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.DataFrame(ads)
+
+print(df[&quot;pageName&quot;].value_counts().head(5))          # who advertises most
+print(df[&quot;mediaType&quot;].value_counts())                  # video vs image
+print(df[&quot;daysRunning&quot;].median())                      # typical age of a live ad
+print(df.explode(&quot;platforms&quot;)[&quot;platforms&quot;].value_counts())
+print(df.nlargest(5, &quot;daysRunning&quot;)[[&quot;pageName&quot;, &quot;daysRunning&quot;, &quot;bodyText&quot;]])
+</code></pre>
+<p>What came back:</p>
+<ul>
+<li><strong>21 advertisers for 40 ads.</strong> Kroger (7 ads, promoting its Home Chef meals), HelloFresh (5) and eMeals (5) led.</li>
+<li><strong>25 of 40 were video</strong>, 15 were images.</li>
+<li><strong>Every ad ran on both Facebook and Instagram</strong>; 36 also ran on Threads, 18 on Messenger, 18 on the Audience Network and 15 on WhatsApp.</li>
+<li><strong>Median ad age: 41.5 days.</strong> 14 of the 40 had been running for 90 days or more, and only 5 were 30 days old or younger.</li>
+<li><strong>Calls to action:</strong> "Shop now" (14), "Get offer" (10), "Sign up" (6), "Learn more" (6).</li>
+<li><strong>10 ads had more than one variation</strong>, meaning the advertiser is testing versions of the same creative.</li>
+</ul>
+<h2>Longest-running ads are the interesting ones</h2>
+<p>Advertisers stop paying for ads that do not work, so an ad that has run for months is usually earning its spend. In this sample the longest were a Salsarita's Fresh Mexican Grill "Fiesta Pack" ad at 1,035 days, a Mason Genie food-storage ad at 628 days and a Made by Nacho cat-food ad at 456 days. Two of them are not meal kits at all, which is a useful reminder that a keyword search matches ad text, not a category. Filter by <code>pageName</code> or use <code>pageIds</code> when you want one brand.</p>
+<p>Long-running ads make a good swipe file. Save the copy and the media URLs:</p>
+<pre><code class="language-python">evergreen = df[df[&quot;daysRunning&quot;] &gt;= 90]
+evergreen[[&quot;pageName&quot;, &quot;daysRunning&quot;, &quot;bodyText&quot;, &quot;linkUrl&quot;, &quot;imageUrls&quot;, &quot;videoUrls&quot;]] \
+    .to_csv(&quot;evergreen_ads.csv&quot;, index=False)
+</code></pre>
+<h2>Watch competitors for new ads</h2>
+<p>To see only new ads, keep a list of competitors' Page ids and turn on <code>onlyNewSinceLastRun</code>. The actor remembers ad ids it already delivered, so each scheduled run returns, and charges for, only ads that launched since the last one:</p>
+<pre><code class="language-python">run = client.actor(&quot;transparent_meteorite/meta-ad-library&quot;).call(run_input={
+    &quot;pageIds&quot;: [&quot;&lt;competitor page id&gt;&quot;, &quot;&lt;another page id&gt;&quot;],
+    &quot;country&quot;: &quot;US&quot;,
+    &quot;onlyNewSinceLastRun&quot;: True,
+    &quot;maxItems&quot;: 200,
+})
+</code></pre>
+<p>The Page id is the <code>view_all_page_id</code> number in an Ad Library URL when you open an advertiser's page. Run it daily from cron, GitHub Actions or an Apify schedule.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/meta-ad-library-python">meta-ad-library-python</a> repo turns the above into one command that writes a CSV and prints the top advertisers and longest-running ads:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python search_ads.py &quot;meal kit&quot; --country US --max 100
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>No spend or reach for commercial ads.</strong> Meta only publishes spend and impression ranges for political and issue ads (and some reach data for EU ads).</li>
+<li><strong><code>daysRunning</code> is time since the ad started, not proof of performance.</strong> Some advertisers forget to turn ads off. Treat it as a signal, not a verdict.</li>
+<li><strong>Keyword search matches text</strong>, so expect some off-topic ads, as the cat-food result above shows.</li>
+<li><strong>The library changes.</strong> Meta adjusts the page regularly; a maintained scraper is cheaper than maintaining your own.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the Meta Ad Library Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The code was run and the figures were computed on 2 December 2026.</em></p>
+</body></html>
