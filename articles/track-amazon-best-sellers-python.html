@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Track Amazon Best Sellers ranks with Python</title><meta name="description" content="Pull Amazon&#x27;s Best Sellers, New Releases and Movers &amp; Shakers lists for any department and country into Python, and turn them into a daily rank tracker that only reports what moved."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/track-amazon-best-sellers-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Track Amazon Best Sellers ranks with Python"><meta property="og:description" content="Pull Amazon&#x27;s Best Sellers, New Releases and Movers &amp; Shakers lists for any department and country into Python, and turn them into a daily rank tracker that only reports what moved."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/track-amazon-best-sellers-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Track Amazon Best Sellers ranks with Python", "datePublished": "2026-12-05", "description": "Pull Amazon's Best Sellers, New Releases and Movers & Shakers lists for any department and country into Python, and turn them into a daily rank tracker that only reports what moved.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/track-amazon-best-sellers-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Track Amazon Best Sellers ranks with Python"><meta name="twitter:description" content="Pull Amazon&#x27;s Best Sellers, New Releases and Movers &amp; Shakers lists for any department and country into Python, and turn them into a daily rank tracker that only reports what moved."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Track Amazon Best Sellers ranks with Python</h1>
+<p>Amazon's Best Sellers lists are the closest thing to public sales rankings it publishes: the top 100 products of every department, refreshed about every hour. Sellers use them to find products worth sourcing, to see new entrants early, and to watch a competitor climb or fall. This guide pulls those lists into Python and then sets up a daily tracker.</p>
+<h2>The free route first</h2>
+<p>The lists are public. <a href="https://www.amazon.com/gp/bestsellers/">amazon.com/gp/bestsellers</a> shows the top 100 of every department, split over two pages of 50. For one list now and then, read it in the browser or copy it into a spreadsheet.</p>
+<p>Amazon's developer APIs are built for affiliate links and seller operations, need an approved account, and do not return these ranked lists as a feed. A small <code>requests</code> script can read one page; after that you handle two pages per list, different department names on each of Amazon's country sites, and the captchas Amazon shows automated traffic.</p>
+<p>If you need many departments, several countries or a daily history, the <a href="https://apify.com/transparent_meteorite/amazon-bestsellers?fpr=rnmakg">Amazon Best Sellers Scraper</a>, an Apify actor I maintain, returns the same columns for every list in 21 countries.</p>
+<h2>Pull one department</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/amazon-bestsellers&quot;).call(run_input={
+    &quot;categories&quot;: [&quot;electronics&quot;],
+    &quot;listTypes&quot;: [&quot;bestsellers&quot;],
+    &quot;countryCode&quot;: &quot;US&quot;,
+    &quot;maxItemsPerCategory&quot;: 100,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p><code>listTypes</code> can also include <code>new-releases</code>, <code>movers-and-shakers</code>, <code>most-wished-for</code> and <code>most-gifted</code>. Each row is one ranked product: <code>rank</code>, <code>asin</code>, <code>title</code>, <code>price</code>, <code>currency</code>, <code>stars</code>, <code>reviewsCount</code>, <code>url</code>, <code>listName</code>, <code>category</code> and <code>countryCode</code>, plus image links and <code>scrapedAt</code>.</p>
+<p>Cost, as of December 5, 2026: $0.00093 per ranked product on the Apify free plan, plus an actor-start charge of $0.00005 per GB of run memory. A full top-100 list is about $0.09. Empty lists are not charged.</p>
+<h2>What rank does not tell you</h2>
+<p>Here are ten real rows from the US Electronics Best Sellers, scraped on 13 October 2026 (ranks 1-5 and 96-100):</p>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.DataFrame(rows)[[&quot;rank&quot;, &quot;price&quot;, &quot;stars&quot;, &quot;reviewsCount&quot;, &quot;title&quot;]]
+df[&quot;title&quot;] = df[&quot;title&quot;].str.slice(0, 40)
+print(df.to_string(index=False))
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>rank</th>
+<th>price</th>
+<th>stars</th>
+<th>reviews</th>
+<th>title</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>11.99</td>
+<td>4.4</td>
+<td>281,069</td>
+<td>blink plus plan with monthly auto-renewal</td>
+</tr>
+<tr>
+<td>2</td>
+<td>19.00</td>
+<td>4.5</td>
+<td>18,918</td>
+<td>Apple EarPods Headphones with USB-C Plug</td>
+</tr>
+<tr>
+<td>3</td>
+<td>24.00</td>
+<td>4.6</td>
+<td>11,828</td>
+<td>Apple AirTag (2nd Generation)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>199.00</td>
+<td>4.4</td>
+<td>16,406</td>
+<td>Apple AirPods Pro 3 Wireless Earbuds</td>
+</tr>
+<tr>
+<td>5</td>
+<td>39.99</td>
+<td>4.0</td>
+<td>6,431</td>
+<td>Amazon Fire TV Stick HD (newest model)</td>
+</tr>
+<tr>
+<td>96</td>
+<td>26.55</td>
+<td>4.3</td>
+<td>50,216</td>
+<td>TOZO NC9 Hybrid Active Noise Cancelling Earbuds</td>
+</tr>
+<tr>
+<td>97</td>
+<td>9.99</td>
+<td>4.8</td>
+<td>6,598</td>
+<td>HANYCONY Surge Protector Power Strip</td>
+</tr>
+<tr>
+<td>98</td>
+<td>9.99</td>
+<td>4.4</td>
+<td>4,993</td>
+<td>USB-C to 3.5mm Audio Headphone Adapter</td>
+</tr>
+<tr>
+<td>99</td>
+<td>94.99</td>
+<td>4.1</td>
+<td>16,285</td>
+<td>Apple iPad, 10.2-Inch, Wi-Fi, 32GB</td>
+</tr>
+<tr>
+<td>100</td>
+<td>34.99</td>
+<td>4.4</td>
+<td>9,827</td>
+<td>Soundcore P31i by Anker Translation Earbuds</td>
+</tr>
+</tbody>
+</table>
+<p>Two things stand out:</p>
+<ul>
+<li><strong>Rank 1 is a subscription plan</strong>, not a device. Department lists include services, digital items and Amazon's own products, so filter them out before you treat the list as "products to source".</li>
+<li><strong>Review count does not follow rank.</strong> Rank 96 has 50,216 reviews, more than any of ranks 2 to 5. Reviews pile up over a product's whole life; rank reflects recent sales. A high rank with few reviews often means a newer product that is selling fast now, which is exactly what product researchers look for.</li>
+</ul>
+<p>Rank is a snapshot of recent sales relative to the rest of the list, not a sales number. It moves every hour, so one pull is a starting point, not a trend.</p>
+<h2>Turn it into a daily tracker</h2>
+<p>Monitor mode keeps the previous run's ranks in a named store and returns only products that are new to a list or moved, with <code>changeType</code> (<code>new</code>, <code>up</code>, <code>down</code>), <code>rankLastRun</code> and <code>rankChange</code> (positions gained, negative when it fell):</p>
+<pre><code class="language-python">run_input = {
+    &quot;categories&quot;: [&quot;electronics&quot;, &quot;kitchen&quot;],
+    &quot;listTypes&quot;: [&quot;bestsellers&quot;, &quot;new-releases&quot;],
+    &quot;countryCode&quot;: &quot;US&quot;,
+    &quot;monitorMode&quot;: True,
+    &quot;monitorStoreName&quot;: &quot;daily-us-tracker&quot;,
+}
+# ...run as above, then:
+movers = sorted(rows, key=lambda r: abs(r.get(&quot;rankChange&quot;) or 0), reverse=True)
+for r in movers[:10]:
+    print(r[&quot;listName&quot;], r[&quot;rank&quot;], r.get(&quot;changeType&quot;), r.get(&quot;rankChange&quot;), r[&quot;title&quot;][:50])
+</code></pre>
+<p>The first run builds the baseline and returns every product. Schedule it once a day in the Apify console (or with cron and the script below) and save each day's rows if you want a rank history.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/amazon-bestsellers-python">amazon-bestsellers-python</a> repo wraps this in one command with a CSV export and the monitor option:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python bestsellers.py electronics kitchen --lists bestsellers new-releases --monitor daily-us-tracker
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>At most 100 ranks per list</strong>, because that is all Amazon publishes.</li>
+<li><strong>Movers &amp; Shakers, Most Wished For and Gift Ideas are often empty</strong> on Amazon itself. An empty list returns nothing and is not charged.</li>
+<li><strong><code>price</code> is the lowest current offer on the list card</strong>, which can differ from the buy-box price. Some products show no price on the list.</li>
+<li><strong>No sales numbers.</strong> Amazon does not publish them; rank is relative.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the Amazon Best Sellers Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 13 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
+</body></html>

@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find newly opened businesses on Google Maps with Python</title><meta name="description" content="Google Maps has no &quot;opened on&quot; date. This guide finds recently opened local businesses from Python using public listing signals, scores them, and sets up a weekly watch for new openings."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-new-businesses-google-maps-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find newly opened businesses on Google Maps with Python"><meta property="og:description" content="Google Maps has no &quot;opened on&quot; date. This guide finds recently opened local businesses from Python using public listing signals, scores them, and sets up a weekly watch for new openings."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-new-businesses-google-maps-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find newly opened businesses on Google Maps with Python", "datePublished": "2026-12-05", "description": "Google Maps has no \"opened on\" date. This guide finds recently opened local businesses from Python using public listing signals, scores them, and sets up a weekly watch for new openings.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-new-businesses-google-maps-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find newly opened businesses on Google Maps with Python"><meta name="twitter:description" content="Google Maps has no &quot;opened on&quot; date. This guide finds recently opened local businesses from Python using public listing signals, scores them, and sets up a weekly watch for new openings."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find newly opened businesses on Google Maps with Python</h1>
+<p>A business that opened last month needs things an established one already has: a website, signage, a POS system, insurance, a bookkeeper, local marketing. If you sell any of those, the best time to call is right after the doors open. Google Maps does not tell you when a place opened, but a new listing leaves clues. This guide finds those listings from Python and ranks them.</p>
+<h2>The free route first</h2>
+<p>There are two free sources, and they answer slightly different questions.</p>
+<p><strong>State and county records.</strong> In the US, new businesses usually register with their state before opening, and many states publish new business filings for free; city or county business license lists are often public too. They tell you a company was formed. They do not tell you whether a storefront opened, and they rarely include a phone number or category. If you only need "newly formed companies in my state", start there.</p>
+<p><strong>Google's <a href="https://developers.google.com/maps/documentation/places/web-service">Places API</a>.</strong> It has a free monthly allowance and returns ratings, review counts and websites, but it has no opening date or newness filter. You would page through every place in a category, keep the ones with few reviews and no photos, and score them yourself. That is a reasonable weekend project, and you will hit the paid tiers quickly on a large city.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/google-maps-new-business-radar?fpr=rnmakg">Google Maps New Business Radar</a>, an Apify actor I maintain, does that scan and scoring from the public Maps website and returns only the places that look new.</p>
+<h2>How newness is scored</h2>
+<p>Each place gets a score from 0 to 100 built from public signals on its listing:</p>
+<ul>
+<li>no reviews, or only a few</li>
+<li>a first review that is recent</li>
+<li>no photos or only a couple</li>
+<li>no opening hours published yet</li>
+<li>no website on the listing</li>
+<li>listing not claimed by the owner</li>
+<li>an "Opening soon" style label, when Google shows one</li>
+</ul>
+<p>The reasons are returned on every row in plain words, so you can judge each one yourself.</p>
+<h2>Search a city</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/google-maps-new-business-radar&quot;).call(run_input={
+    &quot;categories&quot;: [&quot;restaurant&quot;],
+    &quot;locations&quot;: [&quot;Austin, TX&quot;],
+    &quot;minNewnessScore&quot;: 20,
+    &quot;maxReviews&quot;: 5,
+    &quot;maxPlacesPerSearch&quot;: 200,
+    &quot;countryCode&quot;: &quot;us&quot;,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+places = list(client.dataset(dataset_id).iterate_items())
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>Each row has <code>name</code>, <code>category</code>, <code>address</code>, <code>city</code>, <code>state</code>, <code>postalCode</code>, <code>phone</code>, <code>website</code>, <code>rating</code>, <code>reviewsCount</code>, <code>photosCount</code>, <code>hasOpeningHours</code>, <code>newnessScore</code>, <code>newnessSignals</code> (the reasons in words), <code>signalCodes</code> (the same as codes), <code>mapsUrl</code> and <code>placeId</code>, plus coordinates, opening hours, chain and closed flags.</p>
+<p>Cost, as of December 5, 2026: $0.0018 per new-looking place on the Apify free plan (less on paid plans), plus an actor-start charge of $0.002 per GB of run memory. Places that are scanned but skipped, such as established places, chains, closed places or ones below your score, are not charged.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">for p in sorted(places, key=lambda p: p[&quot;newnessScore&quot;], reverse=True):
+    print(p[&quot;newnessScore&quot;], p[&quot;name&quot;], &quot;|&quot;, p[&quot;category&quot;], &quot;|&quot;, &quot;, &quot;.join(p[&quot;newnessSignals&quot;]))
+</code></pre>
+<p>Real rows from a run for restaurants around Austin, TX on 14 October 2026:</p>
+<table>
+<thead>
+<tr>
+<th>score</th>
+<th>name</th>
+<th>category</th>
+<th>reviews</th>
+<th>photos</th>
+<th>website</th>
+<th>signals</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>75</td>
+<td>Taqueria La Frontera</td>
+<td>Mexican restaurant</td>
+<td>1</td>
+<td>1</td>
+<td>none</td>
+<td>few reviews, few photos, no hours, no website, recent first review</td>
+</tr>
+<tr>
+<td>62</td>
+<td>Carnitas El Compa Chimino</td>
+<td>Mexican restaurant</td>
+<td>4</td>
+<td>none</td>
+<td>none</td>
+<td>few reviews, no photos, no website, recent first review</td>
+</tr>
+<tr>
+<td>54</td>
+<td>Mayita’s food truck</td>
+<td>Family restaurant</td>
+<td>0</td>
+<td>none</td>
+<td>none</td>
+<td>no reviews, no photos, no website</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Michos</td>
+<td>Mexican restaurant</td>
+<td>4</td>
+<td>22</td>
+<td>yes</td>
+<td>few reviews, recent first review</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Hearth and Honey</td>
+<td>Restaurant</td>
+<td>5</td>
+<td>78</td>
+<td>yes</td>
+<td>few reviews, recent first review</td>
+</tr>
+</tbody>
+</table>
+<p>How to read it:</p>
+<ul>
+<li><strong>The top three are the classic new-business profile</strong>: almost no reviews, no photos, no website. For a web designer, these are the leads. Three of the five had no website on their listing.</li>
+<li><strong>The two 28s are new but already organised.</strong> Hearth and Honey had 78 photos and a website with only 5 reviews; that looks like a planned opening with a marketing budget, a different conversation from a food truck with no listing details.</li>
+<li><strong>Check before you call.</strong> "Mayita's food truck" has no reviews at all, which fits a brand-new business and also fits a listing someone created and never used. The signals are evidence, not proof.</li>
+</ul>
+<h2>Narrow to the leads you sell to</h2>
+<p><code>requireSignals</code> keeps only places that show all of the listed signals:</p>
+<pre><code class="language-python">run_input = {
+    &quot;categories&quot;: [&quot;hair salon&quot;, &quot;barber shop&quot;],
+    &quot;locations&quot;: [&quot;Denver, CO&quot;],
+    &quot;requireSignals&quot;: [&quot;noWebsite&quot;],   # web design leads
+    &quot;maxPlacesPerSearch&quot;: 1000,
+}
+</code></pre>
+<p>Use <code>unclaimed</code> for local SEO or Google Business Profile services, <code>noPhotos</code> for photographers.</p>
+<h2>Watch a city every week</h2>
+<p>Monitor mode remembers which places it has already returned and only returns new ones on later runs:</p>
+<pre><code class="language-python">run_input = {&quot;categories&quot;: [&quot;restaurant&quot;, &quot;cafe&quot;], &quot;locations&quot;: [&quot;Austin, TX&quot;], &quot;onlyNew&quot;: True, &quot;monitorKey&quot;: &quot;austin-food&quot;}
+</code></pre>
+<p>The first run builds the baseline. Schedule it weekly in the Apify console, or with cron and the script below, and each run gives you only the openings since last time.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/google-maps-new-business-python">google-maps-new-business-python</a> repo wraps this in one command with a CSV export and the weekly monitor:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python new_businesses.py --category dentist &quot;hair salon&quot; --location &quot;Denver, CO&quot; --require noWebsite --monitor denver-weekly
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>Newness is inferred, not announced.</strong> A long-standing business with a brand-new listing can look new, and a new business whose owner set up everything on day one can look established.</li>
+<li><strong>Coverage depends on <code>maxPlacesPerSearch</code>.</strong> The actor scans outward from the center of the location and stops at that number. A big metro needs 1,000 to 3,000 for full coverage of a category.</li>
+<li><strong>Review dates come from the few reviews Google shows publicly</strong> on the place page, which is enough to date the first review of a place with 5 or fewer.</li>
+<li><strong>Phone numbers are business listings.</strong> If you call or text them, follow the telemarketing and consent rules that apply to you.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the Google Maps New Business Radar on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 14 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
+</body></html>

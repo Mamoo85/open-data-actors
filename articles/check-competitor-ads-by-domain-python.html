@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check which companies are running Google and Meta ads, by domain, with Python</title><meta name="description" content="Take a list of company domains and find out from Python which ones advertise on Google and Meta right now, using the public Google Ads Transparency Center and Meta Ad Library."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/check-competitor-ads-by-domain-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Check which companies are running Google and Meta ads, by domain, with Python"><meta property="og:description" content="Take a list of company domains and find out from Python which ones advertise on Google and Meta right now, using the public Google Ads Transparency Center and Meta Ad Library."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/check-competitor-ads-by-domain-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Check which companies are running Google and Meta ads, by domain, with Python", "datePublished": "2026-12-05", "description": "Take a list of company domains and find out from Python which ones advertise on Google and Meta right now, using the public Google Ads Transparency Center and Meta Ad Library.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/check-competitor-ads-by-domain-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Check which companies are running Google and Meta ads, by domain, with Python"><meta name="twitter:description" content="Take a list of company domains and find out from Python which ones advertise on Google and Meta right now, using the public Google Ads Transparency Center and Meta Ad Library."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Check which companies are running Google and Meta ads, by domain, with Python</h1>
+<p>Whether a company is running ads tells you a lot. For an agency it splits a prospect list into "already spending, pitch optimisation" and "not advertising, pitch a start". For a marketer it shows which competitors are pushing right now. Both Google and Meta publish this in public ad libraries. This guide checks a list of domains against both from Python and gives you one comparable row per company.</p>
+<h2>The free route first</h2>
+<p>For two or three companies, do it by hand. Both libraries are free:</p>
+<ul>
+<li><a href="https://adstransparency.google.com/">Google Ads Transparency Center</a>: search by advertiser or by domain.</li>
+<li><a href="https://www.facebook.com/ads/library/">Meta Ad Library</a>: search by Page name, filter to active ads and a country.</li>
+</ul>
+<p>Neither offers an export or an API for ordinary commercial ads (Meta's Ad Library API covers political and issue ads, and ads delivered in the EU). The Meta side is searched by Page name, not by domain, so you have to work out which Page belongs to which company. That is fine for a handful of competitors and slow for a list of 50.</p>
+<p>For lists, the <a href="https://apify.com/transparent_meteorite/ad-footprint-by-domain?fpr=rnmakg">Competitor Ads Checker by Domain</a>, an Apify actor I maintain, does both lookups per domain, matches Meta Pages by the domain their ads link to, and adds a 0 to 100 footprint score.</p>
+<h2>Check a list of domains</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/ad-footprint-by-domain&quot;).call(run_input={
+    &quot;domains&quot;: [&quot;hubspot.com&quot;, &quot;notion.so&quot;, &quot;basecamp.com&quot;],
+    &quot;country&quot;: &quot;US&quot;,
+    &quot;sources&quot;: [&quot;google&quot;, &quot;meta&quot;],
+    &quot;includeAdSamples&quot;: 3,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>Each row has <code>domain</code>, <code>advertisingAnywhere</code>, <code>footprintScore</code>, and two nested blocks:</p>
+<ul>
+<li><code>google</code>: <code>adsCount</code> (and <code>adsCountMax</code> when Google shows a range), <code>formats</code>, <code>firstShown</code>, <code>lastShown</code>, <code>regions</code>, <code>advertisers</code> (who ran ads pointing at the domain) and <code>transparencyUrl</code>.</li>
+<li><code>meta</code>: <code>activeAdsCount</code>, <code>pageNames</code>, <code>platforms</code>, <code>oldestActiveStart</code>, <code>newestStart</code> and <code>libraryUrl</code>.</li>
+</ul>
+<p>Plus up to <code>includeAdSamples</code> example ads per library in <code>samples</code>.</p>
+<p>Cost, as of December 5, 2026: $0.0015 per domain row on the Apify free plan, including up to 3 sample ads per library; extra sample ads are $0.0005 each; plus an actor-start charge of $0.00005 per GB of run memory. Domains where no library answered are not charged.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">for r in sorted(rows, key=lambda r: r[&quot;footprintScore&quot;] or 0, reverse=True):
+    g, m = r[&quot;google&quot;], r[&quot;meta&quot;]
+    google = f&quot;{g['adsCount']:,}-{g['adsCountMax']:,}&quot; if g.get(&quot;adsCountIsRange&quot;) else f&quot;{g['adsCount'] or 0:,}&quot;
+    print(f&quot;{r['domain']:&lt;16}{r['footprintScore']:&gt;4}{google:&gt;13}  {g['lastShown'] or '-':&lt;12}{m['activeAdsCount'] or 0:&gt;5}&quot;)
+</code></pre>
+<p>These are real rows, checked on the evening of 13 October 2026 (US time):</p>
+<table>
+<thead>
+<tr>
+<th>domain</th>
+<th>score</th>
+<th>Google ads</th>
+<th>Google last shown</th>
+<th>Meta active ads</th>
+<th>Meta platforms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hubspot.com</td>
+<td>97</td>
+<td>1,000-2,000</td>
+<td>2026-10-13</td>
+<td>129</td>
+<td>Facebook, Instagram, Messenger, Threads</td>
+</tr>
+<tr>
+<td>notion.so</td>
+<td>66</td>
+<td>3</td>
+<td>2026-05-01</td>
+<td>39</td>
+<td>Facebook, Instagram</td>
+</tr>
+<tr>
+<td>basecamp.com</td>
+<td>34</td>
+<td>28</td>
+<td>2026-09-14</td>
+<td>0</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>Three different pictures:</p>
+<ul>
+<li><strong>HubSpot</strong> is a heavy advertiser everywhere: Google ads since 2021, shown the same day it was checked, in text, image and video, and 129 active Meta ads across four Meta platforms.</li>
+<li><strong>Basecamp</strong> advertises on Google only (28 text ads, the latest a month before the check) and had no active Meta ads.</li>
+<li><strong>Notion</strong> needs a second look, below.</li>
+</ul>
+<h2>Check who the ads belong to</h2>
+<p>The notion.so row says 3 Google ads. They were not Notion's. Google's domain search returns every advertiser whose ads point at the domain, and those three came from small companies whose landing pages are hosted on Notion:</p>
+<pre><code class="language-python">for r in rows:
+    names = [a[&quot;name&quot;] for a in r[&quot;google&quot;][&quot;advertisers&quot;]]
+    print(r[&quot;domain&quot;], names)
+</code></pre>
+<pre><code>hubspot.com ['Hubspot, Inc.', 'Shared Practices Group LLC', 'Assembled Brands Capital Funding', 'BenefitFlow', 'Meeting Point Health']
+notion.so ['Nolan Properties PTY Limited', 'NEPEAN REGIONAL SECURITY PTY LIMITED', 'Westlake Canada Inc']
+basecamp.com ['37signals LLC', '37SIGNALS LLC']
+</code></pre>
+<p>Notion's 39 Meta ads were its own (Page "Notion"). The lesson: for any domain that hosts other people's pages (site builders, link-in-bio tools, document tools), read <code>google.advertisers</code> before trusting the Google count.</p>
+<h2>Watch a list every week</h2>
+<p>Set <code>onlyNew</code> and give the watch a name in <code>stateStoreName</code>. Each run then returns only domains whose ad footprint changed since the last run with that name, and unchanged domains are not charged:</p>
+<pre><code class="language-python">run_input = {&quot;domains&quot;: competitors, &quot;sources&quot;: [&quot;google&quot;, &quot;meta&quot;], &quot;onlyNew&quot;: True, &quot;stateStoreName&quot;: &quot;weekly-competitors&quot;}
+</code></pre>
+<p>Schedule that weekly in the Apify console, or with cron and the script below.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/competitor-ads-checker-python">competitor-ads-checker-python</a> repo wraps this in one command with a CSV export, a domains file option and the weekly monitor:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python check_ads.py --file domains.txt --monitor weekly-competitors
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>Google counts for big advertisers are ranges</strong> ("1,000-2,000"); the lower bound is in <code>adsCount</code>.</li>
+<li><strong>Google dates cover the most recent 40 creatives</strong>, so <code>firstShown</code> can be later than the advertiser's very first ad.</li>
+<li><strong>Meta counts active ads in one country</strong>, for up to 3 matched Pages. Brands with generic names can be mismatched.</li>
+<li><strong>No spend figures.</strong> Neither library publishes spend for ordinary commercial ads.</li>
+<li><strong>LinkedIn is not fetched</strong>, because its robots.txt disallows automated access; the row gives the library link to check by hand.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the Competitor Ads Checker by Domain on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 13 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
+</body></html>

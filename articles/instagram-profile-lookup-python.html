@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Look up Instagram profiles and engagement from Python</title><meta name="description" content="Get exact follower counts, bio links, emails in bio and an engagement rate for public Instagram profiles into Python, without logging in, and use them to vet influencers."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/instagram-profile-lookup-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Look up Instagram profiles and engagement from Python"><meta property="og:description" content="Get exact follower counts, bio links, emails in bio and an engagement rate for public Instagram profiles into Python, without logging in, and use them to vet influencers."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/instagram-profile-lookup-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Look up Instagram profiles and engagement from Python", "datePublished": "2026-12-05", "description": "Get exact follower counts, bio links, emails in bio and an engagement rate for public Instagram profiles into Python, without logging in, and use them to vet influencers.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/instagram-profile-lookup-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Look up Instagram profiles and engagement from Python"><meta name="twitter:description" content="Get exact follower counts, bio links, emails in bio and an engagement rate for public Instagram profiles into Python, without logging in, and use them to vet influencers."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Look up Instagram profiles and engagement from Python</h1>
+<p>Follower count is the number everyone quotes and the one that says least. Before you pay a creator, or add an account to a prospect list, you usually want three more things: how many of those followers actually engage, whether the bio carries a contact email or link, and whether the account is a business. This guide gets all of that into Python for a list of public profiles.</p>
+<h2>The free route first</h2>
+<p>If you only need a few accounts, open each profile in a browser. Everything below is visible there.</p>
+<p>If you need many accounts and you have the setup, Instagram's official <a href="https://developers.facebook.com/docs/instagram-platform">Graph API</a> has a Business Discovery feature that reads other Business and Creator accounts. It needs your own Instagram professional account connected to a Facebook Page and a Meta app, and it does not cover personal accounts. If that fits, use it: it is free and official.</p>
+<p>For everything else (personal accounts, no Meta app, or hundreds of handles), the <a href="https://apify.com/transparent_meteorite/instagram-public-profile-scraper?fpr=rnmakg">Instagram Bio Email &amp; Profile Scraper</a>, an Apify actor I maintain, reads what Instagram shows a logged-out visitor and returns one row per profile.</p>
+<h2>Pull a list of profiles</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/instagram-public-profile-scraper&quot;).call(run_input={
+    &quot;usernames&quot;: [&quot;nasa&quot;, &quot;natgeo&quot;],
+    &quot;resultsType&quot;: &quot;details&quot;,
+    &quot;resultsLimit&quot;: 12,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+profiles = list(client.dataset(dataset_id).iterate_items())
+print(len(profiles), &quot;profiles&quot;)
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>Each row has <code>username</code>, <code>fullName</code>, exact <code>followersCount</code> and <code>postsCount</code>, <code>followsCount</code> (can be rounded on very large values), <code>biography</code>, <code>bioLinks</code> (every link in the bio, with titles), <code>emailsInBio</code>, <code>verified</code>, <code>isPrivate</code>, <code>isBusinessAccount</code>, <code>businessCategoryName</code>, and engagement over the latest posts: <code>avgLikes</code>, <code>medianLikes</code>, <code>avgComments</code> and <code>engagementRatePct</code>. The latest posts themselves are nested in <code>latestPosts</code>.</p>
+<p>Cost, as of December 5, 2026: $0.00182 per profile row on the Apify free plan, plus an actor-start charge of $0.0004 per GB of run memory. Accounts that do not exist are not charged.</p>
+<h2>Followers vs. engagement</h2>
+<p>These are real rows from a run on 16 October 2026:</p>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.DataFrame(profiles)
+cols = [&quot;username&quot;, &quot;followersCount&quot;, &quot;avgLikes&quot;, &quot;medianLikes&quot;, &quot;avgComments&quot;, &quot;engagementRatePct&quot;]
+print(df[cols].sort_values(&quot;followersCount&quot;, ascending=False).to_string(index=False))
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>username</th>
+<th>followers</th>
+<th>avg likes</th>
+<th>median likes</th>
+<th>avg comments</th>
+<th>engagement rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>natgeo</td>
+<td>268,377,992</td>
+<td>126,523</td>
+<td>79,736</td>
+<td>236</td>
+<td>0.047%</td>
+</tr>
+<tr>
+<td>nasa</td>
+<td>104,367,636</td>
+<td>492,644</td>
+<td>295,648</td>
+<td>2,309</td>
+<td>0.474%</td>
+</tr>
+</tbody>
+</table>
+<p>National Geographic has about 2.6 times NASA's followers, but NASA's recent posts got about 3.9 times the likes, so its engagement rate is ten times higher. That is the whole point of looking past follower counts: a smaller account with an audience that responds is often the better buy.</p>
+<p>Two details worth using:</p>
+<ul>
+<li><strong>Median vs. average likes.</strong> One viral post pulls the average up. In both rows the median is well below the average, so a "typical" post does worse than the average suggests. Quote the median when you negotiate.</li>
+<li><strong>Engagement rate depends on size.</strong> Rates fall as accounts grow, so compare an account with others of a similar size, not with a fixed benchmark.</li>
+</ul>
+<h2>Filter a long list before you pay for it</h2>
+<p>When you have a few hundred handles and only want mid-size creators, let the actor skip the rest. Profiles outside the range are not charged:</p>
+<pre><code class="language-python">run_input = {
+    &quot;usernames&quot;: [&quot;handle_one&quot;, &quot;handle_two&quot;, &quot;handle_three&quot;],
+    &quot;minFollowers&quot;: 10_000,
+    &quot;maxFollowers&quot;: 500_000,
+    &quot;resultsLimit&quot;: 12,
+}
+</code></pre>
+<p>Then rank what comes back and keep the ones with a contact route:</p>
+<pre><code class="language-python">df[&quot;has_email&quot;] = [bool(p.get(&quot;emailsInBio&quot;)) for p in profiles]
+shortlist = df[df[&quot;engagementRatePct&quot;] &gt;= 1.0].sort_values(&quot;engagementRatePct&quot;, ascending=False)
+print(shortlist[[&quot;username&quot;, &quot;followersCount&quot;, &quot;engagementRatePct&quot;, &quot;has_email&quot;]])
+</code></pre>
+<p>The 1% cut-off is an example. Pick yours from accounts you already know perform.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/instagram-profile-scraper-python">instagram-profile-scraper-python</a> repo wraps this into one command that writes a CSV and prints a table ranked by followers with the engagement rate and any bio email:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python ig_profiles.py nasa natgeo --min-followers 10000
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>Only what a logged-out visitor sees.</strong> That means the latest 12 posts at most, and no follower lists, comments, stories or full post history.</li>
+<li><strong>Private accounts</strong> return counts and bio, but no posts and so no engagement figures.</li>
+<li><strong>Engagement is likes and comments only.</strong> Instagram does not show reach, saves or shares publicly.</li>
+<li><strong>Bio emails are personal data.</strong> Before emailing anyone, check the anti-spam and privacy rules that apply to you (CAN-SPAM, GDPR and similar).</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the Instagram Bio Email &amp; Profile Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 16 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
+</body></html>

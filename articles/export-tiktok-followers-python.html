@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Export TikTok followers to CSV with Python and check audience quality</title><meta name="description" content="Pull the follower or following list of a public TikTok profile into Python without logging in, and run a quick audience-quality check before paying an influencer."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/export-tiktok-followers-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Export TikTok followers to CSV with Python and check audience quality"><meta property="og:description" content="Pull the follower or following list of a public TikTok profile into Python without logging in, and run a quick audience-quality check before paying an influencer."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/export-tiktok-followers-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Export TikTok followers to CSV with Python and check audience quality", "datePublished": "2026-12-05", "description": "Pull the follower or following list of a public TikTok profile into Python without logging in, and run a quick audience-quality check before paying an influencer.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/export-tiktok-followers-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Export TikTok followers to CSV with Python and check audience quality"><meta name="twitter:description" content="Pull the follower or following list of a public TikTok profile into Python without logging in, and run a quick audience-quality check before paying an influencer."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Export TikTok followers to CSV with Python and check audience quality</h1>
+<p>A TikTok creator's follower count tells you how big the audience is, not who it is. If a large share of the followers are empty accounts that never posted and follow nobody back, that is worth knowing before you pay for a sponsored video. This guide exports a public profile's follower list into Python and runs a few simple checks on it.</p>
+<h2>The free route first</h2>
+<p>There is an official route, but most people cannot use it. TikTok's <a href="https://developers.tiktok.com/products/research-api/">Research API</a> can return follower and following lists, and access is limited to approved non-profit academic researchers in certain regions. The <a href="https://developers.tiktok.com/doc/display-api-overview">Display API</a> covers only the account that logs in. If you qualify for the Research API, use it.</p>
+<p>For a few dozen accounts you can scroll the follower list in the app and judge by eye. It does not export.</p>
+<p>For everyone else, the <a href="https://apify.com/transparent_meteorite/tiktok-followers-scraper?fpr=rnmakg">TikTok Followers Scraper</a>, an Apify actor I maintain, reads the lists that TikTok's website shows a logged-out visitor and returns one row per account.</p>
+<h2>Export a follower list</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/tiktok-followers-scraper&quot;).call(run_input={
+    &quot;profiles&quot;: [&quot;natgeo&quot;],
+    &quot;maxFollowersPerProfile&quot;: 200,
+    &quot;maxFollowingPerProfile&quot;: 0,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;accounts&quot;)
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p><code>profiles</code> takes usernames, usernames with an at sign, or full profile URLs. Followers come newest first. Set <code>maxFollowingPerProfile</code> above 0 to read who the profile follows instead of (or as well as) who follows it.</p>
+<p>Each row is one account: <code>uniqueId</code> (username), <code>nickname</code>, <code>type</code> (<code>follower</code> or <code>following</code>), <code>verified</code>, <code>privateAccount</code>, that account's own <code>followerCount</code>, <code>followingCount</code>, <code>heartCount</code> and <code>videoCount</code>, a <code>bioLink</code>, and <code>sourceProfile</code> (whose list it came from). Bios come back with e-mail addresses and phone numbers removed.</p>
+<p>Cost, as of December 5, 2026: $0.00047 per account row on the Apify free plan, plus an actor-start charge of $0.00005 per GB of run memory. A profile that is not found, private, or blocked ends with an empty dataset and costs nothing.</p>
+<h2>Check audience quality</h2>
+<p>These checks run on any list of rows. The numbers below are from 20 real follower rows of one profile, from a run on 16 October 2026. The accounts belong to private individuals, so no usernames are shown here.</p>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.DataFrame(rows)
+n = len(df)
+checks = {
+    &quot;private&quot;: df[&quot;privateAccount&quot;].fillna(False).astype(bool).sum(),
+    &quot;verified&quot;: df[&quot;verified&quot;].fillna(False).astype(bool).sum(),
+    &quot;never posted a video&quot;: (df[&quot;videoCount&quot;].fillna(0) == 0).sum(),
+    &quot;fewer than 10 followers&quot;: (df[&quot;followerCount&quot;].fillna(0) &lt; 10).sum(),
+}
+for label, count in checks.items():
+    print(f&quot;{label:&lt;26}{count:&gt;4}  ({count / n:.0%})&quot;)
+print(&quot;median followers of these accounts:&quot;, df[&quot;followerCount&quot;].median())
+</code></pre>
+<pre><code>private                      6  (30%)
+verified                     0  (0%)
+never posted a video        12  (60%)
+fewer than 10 followers      6  (30%)
+median followers of these accounts: 40.5
+</code></pre>
+<p>How to read that:</p>
+<ul>
+<li><strong>Many followers who never post is normal.</strong> Most TikTok users watch and never upload, so 60% with no videos is not a red flag on its own.</li>
+<li><strong>Compare, do not judge in isolation.</strong> Run the same check on two or three creators of a similar size in the same niche. A creator whose share of empty, near-zero accounts is far above the others deserves a closer look.</li>
+<li><strong>Twenty rows is a tiny sample.</strong> It is fine to show the method; for a real decision read a few hundred or a few thousand followers.</li>
+</ul>
+<h2>Build a creator list from who a brand follows</h2>
+<p>Brands often follow the creators they work with. Reading the following list instead of the follower list gives you that list:</p>
+<pre><code class="language-python">run_input = {&quot;profiles&quot;: [&quot;some_brand&quot;], &quot;maxFollowersPerProfile&quot;: 0, &quot;maxFollowingPerProfile&quot;: 500}
+# ...run as above, then:
+df = pd.DataFrame(rows)
+creators = df[df[&quot;followerCount&quot;] &gt;= 10_000].sort_values(&quot;followerCount&quot;, ascending=False)
+print(creators[[&quot;uniqueId&quot;, &quot;followerCount&quot;, &quot;videoCount&quot;, &quot;verified&quot;]].head(20))
+</code></pre>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/tiktok-followers-scraper-python">tiktok-followers-scraper-python</a> repo does the export and prints the summary above in one command:</p>
+<pre><code class="language-bash">pip install apify-client
+export APIFY_TOKEN=your_token
+python export_followers.py natgeo --followers 500 --csv natgeo_followers.csv
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><strong>Follower lists of very large accounts may be cut short by TikTok.</strong> Logged-out visitors see followers newest first, and TikTok can end the list early. You will not get every follower of a creator with millions.</li>
+<li><strong>Newest first is not a random sample.</strong> Recent followers can differ from the long-standing audience, for example after a viral video.</li>
+<li><strong>Private accounts</strong> do not show their lists, and some creators hide their following list. Those return no rows and cost nothing.</li>
+<li><strong>These rows describe private individuals.</strong> Use them for aggregate checks like the one above, not to contact or profile the people in them, and follow the privacy rules that apply to you.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the TikTok Followers Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 16 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
+</body></html>
