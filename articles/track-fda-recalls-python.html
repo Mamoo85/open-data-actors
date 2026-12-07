@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Track FDA recalls (drugs, devices, food) with Python</title><meta name="description" content="Pull FDA drug, medical device and food recalls (openFDA enforcement reports) into one table from Python, sort them by severity and watch for new ones every week."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/track-fda-recalls-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Track FDA recalls (drugs, devices, food) with Python"><meta property="og:description" content="Pull FDA drug, medical device and food recalls (openFDA enforcement reports) into one table from Python, sort them by severity and watch for new ones every week."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/track-fda-recalls-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Track FDA recalls (drugs, devices, food) with Python", "datePublished": "2026-12-07", "description": "Pull FDA drug, medical device and food recalls (openFDA enforcement reports) into one table from Python, sort them by severity and watch for new ones every week.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/track-fda-recalls-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Track FDA recalls (drugs, devices, food) with Python"><meta name="twitter:description" content="Pull FDA drug, medical device and food recalls (openFDA enforcement reports) into one table from Python, sort them by severity and watch for new ones every week."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Track FDA recalls (drugs, devices, food) with Python</h1>
+<p>FDA recalls for drugs, medical devices and food are published as weekly enforcement reports. This guide pulls them into one table from Python, sorts them by severity and sets up a weekly watch.</p>
+<h2>The free route first</h2>
+<p>The data is public and free. <a href="https://open.fda.gov/apis/">openFDA</a> has an enforcement endpoint for each of drugs, devices and food, and it works without a key for light use. If you are happy writing three queries and its date syntax, call it directly.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg">FDA Recalls and Enforcement Reports Tracker</a> I maintain merges the three endpoints into one set of columns, adds a 0 to 100 severity score and a record link, and runs on a schedule without a server.</p>
+<h2>Pull the last 30 days</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/fda-recalls-enforcement-reports&quot;).call(run_input={&quot;categories&quot;: [&quot;drug&quot;, &quot;device&quot;, &quot;food&quot;], &quot;daysBack&quot;: 30, &quot;maxItems&quot;: 100})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>recallNumber</code>, <code>productType</code>, <code>classification</code>, <code>status</code>, <code>recallingFirm</code>, <code>productDescription</code>, <code>reasonForRecall</code>, <code>reportDate</code>, <code>recallInitiationDate</code>, <code>distributionPattern</code>, <code>productQuantity</code>, <code>severityScore</code> and <code>recordUrl</code>, among others.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+print(Counter((r[&quot;classification&quot;], r[&quot;productType&quot;]) for r in rows))
+for r in sorted(rows, key=lambda r: r[&quot;severityScore&quot;], reverse=True)[:5]:
+    print(r[&quot;severityScore&quot;], r[&quot;reportDate&quot;], r[&quot;classification&quot;], r[&quot;recallingFirm&quot;], &quot;-&quot;, r[&quot;reasonForRecall&quot;][:60])
+</code></pre>
+<p>A saved run from 2026-11-11 returned 100 recalls with report dates from 2026-10-28 to 2026-11-04:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Type</th>
+<th>Recalls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Class I</td>
+<td>device</td>
+<td>14</td>
+</tr>
+<tr>
+<td>Class I</td>
+<td>drug</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Class I</td>
+<td>food</td>
+<td>17</td>
+</tr>
+<tr>
+<td>Class II</td>
+<td>device</td>
+<td>28</td>
+</tr>
+<tr>
+<td>Class II</td>
+<td>drug</td>
+<td>31</td>
+</tr>
+<tr>
+<td>Class II</td>
+<td>food</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Class III</td>
+<td>drug</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Not Yet Classified</td>
+<td>drug</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>The highest severity scores, one row per firm:</p>
+<table>
+<thead>
+<tr>
+<th>Score</th>
+<th>Report date</th>
+<th>Class</th>
+<th>Type</th>
+<th>Firm</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>2026-11-04</td>
+<td>Class I</td>
+<td>food</td>
+<td>FORTUNA MARKETING, INC</td>
+<td>Broccoli seeds potentially contaminated with Salmonella</td>
+</tr>
+<tr>
+<td>94</td>
+<td>2026-11-04</td>
+<td>Class I</td>
+<td>food</td>
+<td>GF Blends Inc</td>
+<td>Products are recalled due to potential undeclared wheat gluten</td>
+</tr>
+<tr>
+<td>94</td>
+<td>2026-11-04</td>
+<td>Class I</td>
+<td>food</td>
+<td>EDEN BROTHERS</td>
+<td>Salmonella</td>
+</tr>
+<tr>
+<td>94</td>
+<td>2026-11-04</td>
+<td>Class I</td>
+<td>food</td>
+<td>Oliva on Main</td>
+<td>contains undeclared sesame</td>
+</tr>
+<tr>
+<td>94</td>
+<td>2026-10-28</td>
+<td>Class I</td>
+<td>drug</td>
+<td>Par Health USA, LLC</td>
+<td>Particulate matter: particulate matter identified as cellulose, polyst</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li>Class I is the FDA's most serious class (a reasonable chance of serious harm). In this sample most food recalls were class I, while most drug and device recalls were class II.</li>
+<li>Common reasons in the 100 rows: CGMP deviations (22), undeclared ingredients such as allergens (11), sterility problems (9) and Salmonella (5).</li>
+<li>One firm often has several recall numbers in a week, one per product or lot. Group by <code>recallingFirm</code> and <code>eventId</code> for one line per event.</li>
+<li>The severity score is a fixed rule (class I = 80, class II = 45, class III = 15, plus points for an ongoing recall and serious wording, capped at 100), not an FDA rating.</li>
+</ul>
+<h2>Narrow it</h2>
+<pre><code class="language-python">run_input = {
+    &quot;categories&quot;: [&quot;food&quot;],
+    &quot;daysBack&quot;: 90,
+    &quot;classifications&quot;: [&quot;Class I&quot;],
+    &quot;ongoingOnly&quot;: True,
+    &quot;keyword&quot;: &quot;listeria&quot;,
+    &quot;minSeverityScore&quot;: 80,
+    &quot;maxItems&quot;: 50,
+}
+</code></pre>
+<h2>Watch every week</h2>
+<p>Enforcement reports are published weekly, so a weekly schedule with <code>"daysBack": 7</code> catches each new batch. Send the dataset to email, Slack or a sheet with an Apify integration.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/fda-recalls-python">fda-recalls-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/fda-recalls-python
+cd fda-recalls-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python fda_recalls.py --days 30
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Enforcement reports are published weekly and can trail the firm's own recall announcement by weeks. For breaking food alerts, also watch the FDA recalls press page.</li>
+<li>One firm can have several recall numbers in the same week, one per product or lot. Group by <code>recallingFirm</code> and <code>eventId</code> if you want one line per event.</li>
+<li>Class is the FDA's health-hazard classification. A few rows can show "Not Yet Classified".</li>
+<li>The severity score is for sorting, not for medical or legal decisions.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg">FDA Recalls and Enforcement Reports Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>

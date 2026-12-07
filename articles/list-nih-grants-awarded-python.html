@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>List NIH grants awarded by state, institute or topic with Python</title><meta name="description" content="List NIH research grants awarded (NIH RePORTER) by fiscal year, state, institute or topic from Python, with award amounts, organizations and dates."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/list-nih-grants-awarded-python.html"><meta property="og:type" content="article"><meta property="og:title" content="List NIH grants awarded by state, institute or topic with Python"><meta property="og:description" content="List NIH research grants awarded (NIH RePORTER) by fiscal year, state, institute or topic from Python, with award amounts, organizations and dates."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/list-nih-grants-awarded-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "List NIH grants awarded by state, institute or topic with Python", "datePublished": "2026-12-07", "description": "List NIH research grants awarded (NIH RePORTER) by fiscal year, state, institute or topic from Python, with award amounts, organizations and dates.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/list-nih-grants-awarded-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="List NIH grants awarded by state, institute or topic with Python"><meta name="twitter:description" content="List NIH research grants awarded (NIH RePORTER) by fiscal year, state, institute or topic from Python, with award amounts, organizations and dates."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>List NIH grants awarded by state, institute or topic with Python</h1>
+<p>NIH publishes every grant it funds. This guide lists awarded NIH grants from Python by fiscal year, state, institute or topic, so you can see which labs just got money.</p>
+<h2>The free route first</h2>
+<p><a href="https://reporter.nih.gov/">NIH RePORTER</a> is free to search and export, and its <a href="https://api.reporter.nih.gov/">API</a> is free with no key. For a one-off list, use the RePORTER website.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/nih-research-grants-awarded?fpr=rnmakg">NIH Research Grants Awarded Tracker</a> I maintain wraps the API's paging and JSON criteria in a few plain inputs, returns flat rows, adds a funding score, and runs on a schedule.</p>
+<h2>List a fiscal year</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/nih-research-grants-awarded&quot;).call(run_input={&quot;fiscalYear&quot;: 2027, &quot;minAwardAmount&quot;: 0, &quot;maxItems&quot;: 50})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>projectNumber</code>, <code>title</code>, <code>organization</code>, <code>organizationCity</code>, <code>state</code>, <code>awardAmountUsd</code>, <code>fiscalYear</code>, <code>awardNoticeDate</code>, <code>agencyInstitute</code>, <code>activityCode</code>, <code>projectStartDate</code>, <code>projectEndDate</code>, <code>abstractSnippet</code>, <code>fundingScore</code> and <code>projectUrl</code>.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import defaultdict
+
+totals = defaultdict(int)
+for r in rows:
+    totals[r[&quot;agencyInstitute&quot;]] += r[&quot;awardAmountUsd&quot;] or 0
+print(sorted(totals.items(), key=lambda kv: -kv[1])[:6])
+for r in sorted(rows, key=lambda r: r[&quot;awardAmountUsd&quot;] or 0, reverse=True)[:5]:
+    print(r[&quot;awardAmountUsd&quot;], r[&quot;organization&quot;], r[&quot;state&quot;], r[&quot;agencyInstitute&quot;], r[&quot;title&quot;][:60])
+</code></pre>
+<p>A saved run from 2026-11-11 returned 50 projects (47 in fiscal year 2027). 33 had an award amount, totalling $15,842,478:</p>
+<table>
+<thead>
+<tr>
+<th>Institute</th>
+<th>Projects</th>
+<th>With amount</th>
+<th>Total awarded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VA</td>
+<td>17</td>
+<td>0</td>
+<td>$0</td>
+</tr>
+<tr>
+<td>NIMH</td>
+<td>15</td>
+<td>15</td>
+<td>$8,184,059</td>
+</tr>
+<tr>
+<td>NIEHS</td>
+<td>10</td>
+<td>10</td>
+<td>$5,182,975</td>
+</tr>
+<tr>
+<td>NIDA</td>
+<td>2</td>
+<td>2</td>
+<td>$557,137</td>
+</tr>
+<tr>
+<td>NCI</td>
+<td>1</td>
+<td>1</td>
+<td>$14,393</td>
+</tr>
+<tr>
+<td>NIDCD</td>
+<td>1</td>
+<td>1</td>
+<td>$249,000</td>
+</tr>
+</tbody>
+</table>
+<p>The largest awards in that run:</p>
+<table>
+<thead>
+<tr>
+<th>Award</th>
+<th>Organization</th>
+<th>State</th>
+<th>Institute</th>
+<th>Activity</th>
+<th>Notice date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$891,315</td>
+<td>OHIO STATE UNIVERSITY</td>
+<td>OH</td>
+<td>NIMH</td>
+<td>R01</td>
+<td>2026-11-04</td>
+</tr>
+<tr>
+<td>$828,058</td>
+<td>ICAHN SCHOOL OF MEDICINE AT MOUNT SINAI</td>
+<td>NY</td>
+<td>NIMH</td>
+<td>R01</td>
+<td>2026-11-04</td>
+</tr>
+<tr>
+<td>$810,509</td>
+<td>UNIVERSITY OF CALIFORNIA, SAN FRANCISCO</td>
+<td>CA</td>
+<td>NIA</td>
+<td>R01</td>
+<td>2026-11-06</td>
+</tr>
+<tr>
+<td>$795,096</td>
+<td>RICE UNIVERSITY</td>
+<td>TX</td>
+<td>NIAMS</td>
+<td>DP2</td>
+<td>2026-11-06</td>
+</tr>
+<tr>
+<td>$772,348</td>
+<td>WEILL MEDICAL COLL OF CORNELL UNIV</td>
+<td>NY</td>
+<td>NIMH</td>
+<td>R01</td>
+<td>2026-11-04</td>
+</tr>
+<tr>
+<td>$738,272</td>
+<td>UNIVERSITY OF TEXAS MED BR GALVESTON</td>
+<td>TX</td>
+<td>NIMH</td>
+<td>R01</td>
+<td>2026-11-03</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li>RePORTER also lists some non-NIH projects. The 17 <code>VA</code> rows above are Veterans Affairs research, and none of them carried an amount. Set <code>minAwardAmount</code> above 0 or filter <code>agencies</code> to keep NIH awards only.</li>
+<li>Amounts are per budget year, not the total over the project's life.</li>
+<li>The activity code tells you the grant type: <code>R01</code> is the standard research project grant, <code>DP2</code> is the New Innovator award.</li>
+<li><code>fundingScore</code> (0 to 100) adds up to 60 points for award size on a log scale and up to 40 for how recent the award notice is.</li>
+</ul>
+<h2>Narrow it</h2>
+<pre><code class="language-python">run_input = {
+    &quot;fiscalYear&quot;: 2026,
+    &quot;states&quot;: [&quot;MI&quot;, &quot;OH&quot;],
+    &quot;agencies&quot;: [&quot;NCI&quot;, &quot;NIAID&quot;],
+    &quot;searchText&quot;: &quot;machine learning&quot;,
+    &quot;minAwardAmount&quot;: 500000,
+    &quot;maxItems&quot;: 200,
+}
+</code></pre>
+<h2>Watch every week</h2>
+<p>Schedule a weekly run for the current fiscal year and keep the project numbers you have already seen; new ones are fresh awards or new budget years. Investigator names and emails are not returned.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/nih-grants-awarded-python">nih-grants-awarded-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/nih-grants-awarded-python
+cd nih-grants-awarded-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python nih_grants.py --fiscal-year 2027 --min-amount 0
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>RePORTER also lists some non-NIH projects, such as Veterans Affairs research. In the 50-row sample run, 17 rows were VA projects, and all 17 had no award amount; <code>--min-amount</code> above 0 or <code>--institute</code> filters them out.</li>
+<li>A new fiscal year starts on 1 October, so early in the year most awards are continuations of existing projects rather than new ones. The activity code and project start date tell them apart.</li>
+<li>Award amounts are per budget year, not the total over the project's life.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/nih-research-grants-awarded?fpr=rnmakg">NIH Research Grants Awarded Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>

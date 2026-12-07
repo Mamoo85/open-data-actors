@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find which YouTubers a brand sponsors, with Python</title><meta name="description" content="List which YouTube creators a brand sponsors, with promo codes, tracked links and ad timestamps, from Python. Then flip it to list every sponsor of a channel or niche."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-youtube-sponsorships-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find which YouTubers a brand sponsors, with Python"><meta property="og:description" content="List which YouTube creators a brand sponsors, with promo codes, tracked links and ad timestamps, from Python. Then flip it to list every sponsor of a channel or niche."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-youtube-sponsorships-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find which YouTubers a brand sponsors, with Python", "datePublished": "2026-12-07", "description": "List which YouTube creators a brand sponsors, with promo codes, tracked links and ad timestamps, from Python. Then flip it to list every sponsor of a channel or niche.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-youtube-sponsorships-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find which YouTubers a brand sponsors, with Python"><meta name="twitter:description" content="List which YouTube creators a brand sponsors, with promo codes, tracked links and ad timestamps, from Python. Then flip it to list every sponsor of a channel or niche."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find which YouTubers a brand sponsors, with Python</h1>
+<p>Which YouTubers does a competitor pay, and with what promo codes? This guide answers that from Python for any brand, and shows how to flip it around to list every sponsor of a channel or a niche.</p>
+<h2>The free route first</h2>
+<p>The <a href="https://developers.google.com/youtube/v3">YouTube Data API</a> is free within a daily quota and gives you video titles and descriptions. It does not have a "sponsor" field, so you would search, download descriptions and write your own rules for "sponsored by", vanity links, promo codes and sponsor chapters. For a few channels, reading descriptions by hand is fine.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg">YouTube Sponsorship Tracker</a> actor I maintain reads public YouTube pages (no API key), applies fixed detection rules, and returns the evidence with each row so you can check it.</p>
+<h2>Search a brand</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/youtube-sponsorship-tracker&quot;).call(run_input={&quot;brands&quot;: [&quot;NordVPN&quot;], &quot;maxVideos&quot;: 30, &quot;minConfidence&quot;: 50})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row is one video and one sponsor: <code>sponsorBrand</code>, <code>sponsorDomain</code>, <code>promoCode</code>, <code>trackedLink</code>, <code>sponsorTimestamp</code>, <code>confidence</code>, <code>channelName</code>, <code>channelSubscribers</code>, <code>title</code>, <code>publishedAt</code>, <code>views</code>, <code>url</code>, <code>signals</code> and <code>evidence</code>.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+by_channel = Counter(r[&quot;channelName&quot;] for r in rows)
+for channel, n in by_channel.most_common(10):
+    codes = {r[&quot;promoCode&quot;] for r in rows if r[&quot;channelName&quot;] == channel and r[&quot;promoCode&quot;]}
+    print(f&quot;{channel}: {n} videos, codes: {', '.join(codes) or '-'}&quot;)
+</code></pre>
+<p>A saved NordVPN search from 2026-11-16 returned 30 rows on 12 channels:</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Subscribers</th>
+<th>Sponsored videos found</th>
+<th>Latest found</th>
+<th>Promo code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>9to5Google</td>
+<td>438,000</td>
+<td>16</td>
+<td>2026-11-10</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Noel Miller</td>
+<td>2,550,000</td>
+<td>3</td>
+<td>2022-11-28</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Bellular Warcraft</td>
+<td>688,000</td>
+<td>2</td>
+<td>2025-10-20</td>
+<td>-</td>
+</tr>
+<tr>
+<td>POST Wrestling</td>
+<td>22,500</td>
+<td>1</td>
+<td>2023-04-02</td>
+<td>postwrestling</td>
+</tr>
+<tr>
+<td>One Shot Questers</td>
+<td>888,000</td>
+<td>1</td>
+<td>2022-09-16</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Whiskey Tribe</td>
+<td>548,000</td>
+<td>1</td>
+<td>2023-01-21</td>
+<td>-</td>
+</tr>
+<tr>
+<td>fictionaldarling</td>
+<td>95,300</td>
+<td>1</td>
+<td>2022-03-25</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Mac's List</td>
+<td>1,240</td>
+<td>1</td>
+<td>2024-11-06</td>
+<td>-</td>
+</tr>
+<tr>
+<td>YewfNet</td>
+<td>89,100</td>
+<td>1</td>
+<td>2026-10-31</td>
+<td>-</td>
+</tr>
+<tr>
+<td>MaskedNintendoBandit</td>
+<td>338,000</td>
+<td>1</td>
+<td>2020-12-13</td>
+<td>nintendobandit</td>
+</tr>
+<tr>
+<td>ryukahr</td>
+<td>817,000</td>
+<td>1</td>
+<td>2026-02-28</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Squire</td>
+<td>802,000</td>
+<td>1</td>
+<td>2020-03-15</td>
+<td>squire</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li>Most rows were found through wording and links, not codes: <code>sponsoredBy</code> fired on 15 rows and a tracked offer link on 17, while only 3 rows carried a promo code and 8 had a sponsor chapter timestamp.</li>
+<li>Brand search returns what YouTube search surfaces for that brand, and older videos can rank high: 11 of the 30 rows were published before 2025. Use <code>publishedAfter</code> (for example <code>"6 months"</code>) when you want current deals.</li>
+<li><code>trackedLink</code> (for example a <code>nordvpn.com/&lt;creator&gt;</code> vanity link) is often the clearest proof of a paid deal, even without a code.</li>
+</ul>
+<h2>Flip it: every sponsor of a channel or niche</h2>
+<pre><code class="language-python">run_input = {
+    &quot;channels&quot;: [&quot;@9to5Google&quot;],
+    &quot;keywords&quot;: [&quot;home espresso&quot;],
+    &quot;maxVideos&quot;: 20,
+    &quot;publishedAfter&quot;: &quot;6 months&quot;,
+    &quot;minConfidence&quot;: 80,
+}
+</code></pre>
+<p>With <code>channels</code> or <code>keywords</code> and no brand, the actor checks those videos and returns every sponsor it finds. <code>minConfidence</code> of 80 keeps only explicit sponsor reads, promo codes and ad chapters.</p>
+<h2>Watch every week</h2>
+<p>Add <code>"onlyNew": true</code> and schedule the run weekly. Only video and brand pairs that were not delivered before come back, so a competitor's new creator deals show up as they are published.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/youtube-sponsorship-tracker-python">youtube-sponsorship-tracker-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/youtube-sponsorship-tracker-python
+cd youtube-sponsorship-tracker-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python sponsorships.py --brand NordVPN
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Detection reads descriptions, chapters and links. A sponsor mentioned only out loud in the video, with nothing in the description, is not found.</li>
+<li>A promo code or ad timestamp is returned only when the video publishes one. In the 30-row NordVPN sample run, 3 rows had a promo code and 8 had a sponsor chapter timestamp; the rest were found through sponsor wording and tracked links.</li>
+<li>Brand search finds videos YouTube's search surfaces for that brand, not every sponsorship that exists. Old videos can rank high; use <code>--published-after</code> for recent deals.</li>
+<li>Subscriber and view counts are as shown on YouTube when the row was collected.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg">YouTube Sponsorship Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-16; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>

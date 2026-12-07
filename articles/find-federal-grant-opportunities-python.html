@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find open federal grant opportunities by keyword with Python</title><meta name="description" content="Search Grants.gov for open and forecasted federal grant opportunities by keyword from Python and get one table with deadlines, days left, award ceilings and eligibility."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-federal-grant-opportunities-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find open federal grant opportunities by keyword with Python"><meta property="og:description" content="Search Grants.gov for open and forecasted federal grant opportunities by keyword from Python and get one table with deadlines, days left, award ceilings and eligibility."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-federal-grant-opportunities-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find open federal grant opportunities by keyword with Python", "datePublished": "2026-12-07", "description": "Search Grants.gov for open and forecasted federal grant opportunities by keyword from Python and get one table with deadlines, days left, award ceilings and eligibility.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-federal-grant-opportunities-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find open federal grant opportunities by keyword with Python"><meta name="twitter:description" content="Search Grants.gov for open and forecasted federal grant opportunities by keyword from Python and get one table with deadlines, days left, award ceilings and eligibility."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find open federal grant opportunities by keyword with Python</h1>
+<p>Grants.gov lists thousands of open federal funding opportunities. This guide searches it by keyword from Python, returns one flat table with deadlines and award sizes, and shows how to keep a running list of new opportunities.</p>
+<h2>The free route first</h2>
+<p><a href="https://www.grants.gov/search-grants">Grants.gov</a> search is free and has saved searches with email alerts. For one keyword and an inbox alert, use that.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg">Federal Grants and Contracts</a> actor I maintain returns the results as data: several keywords merged and de-duplicated, detail fields (award ceiling and floor, number of awards, eligible applicants) filled in, a days-until-close column, and a schedule that feeds a sheet or CRM.</p>
+<h2>Search by keyword</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/federal-grants-contracts&quot;).call(run_input={&quot;mode&quot;: &quot;openOpportunities&quot;, &quot;keywords&quot;: [&quot;cybersecurity&quot;], &quot;includeDetails&quot;: True, &quot;maxItems&quot;: 60})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>opportunityNumber</code>, <code>title</code>, <code>agency</code>, <code>agencyCode</code>, <code>status</code>, <code>postedDate</code>, <code>closeDate</code>, <code>daysUntilClose</code>, <code>amountFloor</code>, <code>amountCeiling</code>, <code>estimatedFunding</code>, <code>numberOfAwards</code>, <code>eligibleApplicants</code>, <code>fundingInstruments</code> and <code>url</code>.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">import html
+
+dated = [r for r in rows if r[&quot;daysUntilClose&quot;] is not None]
+for r in sorted(dated, key=lambda r: r[&quot;daysUntilClose&quot;])[:10]:
+    print(r[&quot;closeDate&quot;], r[&quot;daysUntilClose&quot;], r[&quot;agencyCode&quot;], html.unescape(r[&quot;title&quot;])[:60], r[&quot;amountCeiling&quot;])
+</code></pre>
+<p>A saved "cybersecurity" search from 2026-11-10 returned 60 opportunities (52 posted, 8 forecasted). The soonest deadlines at that date:</p>
+<table>
+<thead>
+<tr>
+<th>Close date</th>
+<th>Days left</th>
+<th>Agency</th>
+<th>Number</th>
+<th>Title</th>
+<th>Ceiling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-10</td>
+<td>0</td>
+<td>HHS-NIH11</td>
+<td>RFA-CA-27-002</td>
+<td>Advanced Development and Validation of Emerging Technologies for Basic</td>
+<td>$300,000</td>
+</tr>
+<tr>
+<td>2026-11-10</td>
+<td>0</td>
+<td>HHS-NIH11</td>
+<td>RFA-CA-27-001</td>
+<td>Early-Stage Innovative Technology Development for Basic and Clinical C</td>
+<td>$150,000</td>
+</tr>
+<tr>
+<td>2026-11-10</td>
+<td>0</td>
+<td>HHS-NIH11</td>
+<td>RFA-OD-27-009</td>
+<td>Limited Competition: NIH Research Evaluation and Commercialization Hub</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>2026-12-02</td>
+<td>22</td>
+<td>HHS-NIH11</td>
+<td>RFA-OD-27-008</td>
+<td>Maximizing the Scientific Value of Data Generated by the Environmental</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>2026-12-07</td>
+<td>27</td>
+<td>DOE-ID</td>
+<td>DE-FOA-0003577</td>
+<td>Silcon Carbide Cladding Lead Test Rod Development-Phase 1</td>
+<td>$62,500,000</td>
+</tr>
+<tr>
+<td>2027-01-11</td>
+<td>62</td>
+<td>NSF</td>
+<td>21-595</td>
+<td>Tribal Colleges and Universities Program (TCUP)</td>
+<td>$3,500,000</td>
+</tr>
+<tr>
+<td>2027-01-20</td>
+<td>71</td>
+<td>NSF</td>
+<td>25-531</td>
+<td>Cybersecurity Innovation for Cyberinfrastructure (CICI)</td>
+<td>$1,200,000</td>
+</tr>
+</tbody>
+</table>
+<p><code>daysUntilClose</code> is counted from the day the row was collected, so those deadlines have since passed; a fresh run counts from today.</p>
+<h2>How to read it</h2>
+<ul>
+<li>Keyword search follows Grants.gov's own matching, which includes broad research announcements: 43 of the 60 rows came from NIH (<code>HHS-NIH11</code>). Add <code>agencies</code> or a narrower keyword to focus.</li>
+<li>8 rows had no close date, mostly forecasted opportunities that are announced before they open.</li>
+<li>32 of the 60 rows listed no award ceiling. Blank means the notice did not state it, not that there is no limit.</li>
+<li>Titles can contain HTML entities such as <code>&amp;ndash;</code>; <code>html.unescape</code> cleans them.</li>
+</ul>
+<h2>Narrow it</h2>
+<pre><code class="language-python">run_input = {
+    &quot;mode&quot;: &quot;openOpportunities&quot;,
+    &quot;keywords&quot;: [&quot;rural broadband&quot;, &quot;telehealth&quot;],
+    &quot;opportunityStatuses&quot;: [&quot;posted&quot;],
+    &quot;agencies&quot;: [&quot;USDA&quot;, &quot;HHS&quot;],
+    &quot;eligibilityCodes&quot;: [&quot;12&quot;],
+    &quot;closingWithinDays&quot;: 60,
+    &quot;includeDetails&quot;: True,
+    &quot;maxItems&quot;: 100,
+}
+</code></pre>
+<p><code>eligibilityCodes</code> uses Grants.gov codes (for example <code>12</code> = nonprofits with 501(c)(3) status, <code>06</code> = public and state-controlled universities).</p>
+<h2>Watch every week</h2>
+<p>Schedule the same input weekly and keep the CSV or dataset in a sheet; new opportunity numbers are the ones you have not seen. The same actor can also list past contract and grant awards from USAspending (other modes), which this guide does not cover.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/federal-grant-opportunities-python">federal-grant-opportunities-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/federal-grant-opportunities-python
+cd federal-grant-opportunities-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python grant_opportunities.py --keyword cybersecurity
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>A keyword search matches Grants.gov's own search, which includes long-running program announcements. In the 60-row "cybersecurity" sample run, 43 rows came from NIH (<code>HHS-NIH11</code>), many of them broad research announcements; add <code>--agency</code> or a narrower keyword to focus.</li>
+<li>Forecasted opportunities often have no close date yet (8 of the 60 sample rows).</li>
+<li>Award ceiling and floor are what the notice lists; many notices leave them blank (32 of the 60 sample rows had no ceiling).</li>
+<li>Always confirm the deadline and eligibility on the Grants.gov page before you apply.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg">Federal Grants and Contracts</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-10; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>

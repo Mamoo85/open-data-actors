@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Track US consumer product recalls (CPSC) with Python</title><meta name="description" content="Pull US consumer product recalls from the CPSC into a table from Python, filter by category, keyword or injuries, and check for new recalls every week."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/track-cpsc-recalls-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Track US consumer product recalls (CPSC) with Python"><meta property="og:description" content="Pull US consumer product recalls from the CPSC into a table from Python, filter by category, keyword or injuries, and check for new recalls every week."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/track-cpsc-recalls-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Track US consumer product recalls (CPSC) with Python", "datePublished": "2026-12-07", "description": "Pull US consumer product recalls from the CPSC into a table from Python, filter by category, keyword or injuries, and check for new recalls every week.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/track-cpsc-recalls-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Track US consumer product recalls (CPSC) with Python"><meta name="twitter:description" content="Pull US consumer product recalls from the CPSC into a table from Python, filter by category, keyword or injuries, and check for new recalls every week."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Track US consumer product recalls (CPSC) with Python</h1>
+<p>The US Consumer Product Safety Commission (CPSC) announces recalls for toys, furniture, appliances, e-bikes and most other household products. This guide pulls them into a table from Python, filters by category or keyword, and sets up a weekly check.</p>
+<h2>The free route first</h2>
+<p>The <a href="https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information">CPSC recalls API</a> is free and needs no key, and CPSC has email alerts and an RSS feed. If you want every recall in your inbox, subscribe there.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/cpsc-consumer-product-recalls?fpr=rnmakg">CPSC Consumer Product Recalls Tracker</a> I maintain flattens the nested product, manufacturer, retailer and hazard records into list columns, adds category and keyword filters and a severity score, and runs on a schedule.</p>
+<h2>Pull recent recalls</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/cpsc-consumer-product-recalls&quot;).call(run_input={&quot;daysBack&quot;: 90, &quot;maxItems&quot;: 100})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>recallNumber</code>, <code>recallDate</code>, <code>title</code>, <code>productNames</code>, <code>productCategories</code>, <code>manufacturers</code>, <code>retailers</code>, <code>hazards</code>, <code>remedyOptions</code>, <code>unitsSold</code>, <code>injuriesReportedText</code>, <code>severityScore</code> and <code>recallUrl</code>, among others.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+print(Counter(c for r in rows for c in r[&quot;productCategories&quot;]).most_common(5))
+for r in sorted(rows, key=lambda r: r[&quot;severityScore&quot;], reverse=True)[:5]:
+    print(r[&quot;severityScore&quot;], r[&quot;recallDate&quot;], r[&quot;title&quot;][:80])
+    print(&quot;   &quot;, r[&quot;unitsSold&quot;], &quot;|&quot;, &quot;, &quot;.join(r[&quot;remedyOptions&quot;]), &quot;|&quot;, r[&quot;injuriesReportedText&quot;][:80])
+</code></pre>
+<p>A saved run from 2026-10-29 returned 100 recalls dated 2026-08-27 to 2026-10-29. The highest severity scores:</p>
+<table>
+<thead>
+<tr>
+<th>Score</th>
+<th>Date</th>
+<th>Recall</th>
+<th>Units</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>60</td>
+<td>2026-09-03</td>
+<td>MONDRAKER USA Recalls Mountain Bicycles Equipped with ONOFF S9 Carbon MTB Handlebars Due t</td>
+<td>About 177</td>
+<td>Replace</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-29</td>
+<td>NTI and HTP Brand Gas Boilers Recalled Due to Risk of Serious Injury or Death from Fire, C</td>
+<td>4,726</td>
+<td>Repair</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-15</td>
+<td>Papablic, of USA Recalls Convertible Bedside Sleepers Due to Risk of Serious Injury or Dea</td>
+<td>About 248</td>
+<td>Refund</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-15</td>
+<td>usOpal Recalls Xalirium Portable Bed Rails Due to Risk of Serious Injury or Death from Ent</td>
+<td>About 200</td>
+<td>Refund</td>
+</tr>
+<tr>
+<td>52</td>
+<td>2026-10-08</td>
+<td>Snow Peak Recalls Propane Fireplace Inserts and Lava Rocks Due to Risk of Serious Injury o</td>
+<td>About 100</td>
+<td>Refund, Replace</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li>The most common category was Toys (9 recalls); the list is long-tailed, so filter with <code>productCategory</code> rather than expecting one category to dominate.</li>
+<li>Remedies: refund on 75 recalls, repair on 19, replacement on 12 (a recall can offer more than one).</li>
+<li>Fire or burn wording appeared in 30 or more of the 100 recalls, falls in 15, entrapment in 14 and choking in 13.</li>
+<li>Read <code>injuriesReportedText</code> before quoting a number. CPSC often reports incidents separately from injuries, and the numeric count can read 0 while the text describes reported incidents.</li>
+<li>The severity score is a fixed rule (base 20, plus points for hazard wording, injuries and deaths, capped at 100), not a CPSC rating.</li>
+</ul>
+<h2>Narrow it</h2>
+<pre><code class="language-python">run_input = {
+    &quot;daysBack&quot;: 365,
+    &quot;productCategory&quot;: &quot;Toys&quot;,
+    &quot;keyword&quot;: &quot;magnet&quot;,
+    &quot;injuriesReportedOnly&quot;: True,
+    &quot;minSeverityScore&quot;: 40,
+    &quot;maxItems&quot;: 100,
+}
+</code></pre>
+<h2>Watch every week</h2>
+<p>Schedule <code>"daysBack": 7</code> weekly and match <code>productNames</code>, <code>manufacturers</code> or <code>retailers</code> against your own catalog or supplier list.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/cpsc-recalls-python">cpsc-recalls-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/cpsc-recalls-python
+cd cpsc-recalls-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python cpsc_recalls.py --days 90
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li><code>unitsSold</code> is the CPSC's own wording ("About 11,000", sometimes with a Canada figure), kept as text.</li>
+<li>The numeric injury and death counts are read from the CPSC text. Check <code>injuriesReportedText</code> before quoting a number; incidents and injuries are often reported separately.</li>
+<li>Recalls of food, drugs, cars and boats are handled by other agencies (FDA, NHTSA, Coast Guard) and are not in CPSC data.</li>
+<li>The severity score is for sorting, not a safety rating.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/cpsc-consumer-product-recalls?fpr=rnmakg">CPSC Consumer Product Recalls Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-10-29; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>

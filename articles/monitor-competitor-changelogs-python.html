@@ -1,0 +1,161 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monitor competitor changelogs and release notes with Python</title><meta name="description" content="Pull the latest release notes for a list of products (GitHub releases, changelog feeds, changelog pages) into one table from Python, then watch for new entries every week."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/monitor-competitor-changelogs-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Monitor competitor changelogs and release notes with Python"><meta property="og:description" content="Pull the latest release notes for a list of products (GitHub releases, changelog feeds, changelog pages) into one table from Python, then watch for new entries every week."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/monitor-competitor-changelogs-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Monitor competitor changelogs and release notes with Python", "datePublished": "2026-12-07", "description": "Pull the latest release notes for a list of products (GitHub releases, changelog feeds, changelog pages) into one table from Python, then watch for new entries every week.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/monitor-competitor-changelogs-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Monitor competitor changelogs and release notes with Python"><meta name="twitter:description" content="Pull the latest release notes for a list of products (GitHub releases, changelog feeds, changelog pages) into one table from Python, then watch for new entries every week."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Monitor competitor changelogs and release notes with Python</h1>
+<p>Knowing what a competitor or an upstream dependency shipped this week usually means opening a dozen release pages. This guide pulls the latest release notes for a list of products into one table from Python, then turns it into a weekly monitor that returns only new entries.</p>
+<h2>The free route first</h2>
+<p>For GitHub projects you do not need anything paid. Every public repo has a releases feed at <code>https://github.com/OWNER/REPO/releases.atom</code>, and <code>feedparser</code> reads it in a few lines. The GitHub REST API also lists releases (60 unauthenticated requests an hour). If your list is a handful of GitHub repos, start there.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg">Changelog Monitor</a> actor I maintain is for mixed lists: GitHub repos, RSS or Atom changelog feeds and plain HTML changelog pages in the same call, flattened to the same columns, with "already seen" memory kept for you.</p>
+<h2>Fetch the latest releases</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/changelog-monitor&quot;).call(run_input={&quot;sources&quot;: [&quot;vercel/next.js&quot;, &quot;facebook/react&quot;, &quot;microsoft/vscode&quot;], &quot;maxPerSource&quot;: 5, &quot;maxItems&quot;: 100})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>product</code>, <code>version</code>, <code>title</code>, <code>publishedAt</code>, <code>isPrerelease</code>, <code>summary</code>, <code>wordCount</code>, <code>url</code>, <code>source</code> and <code>sourceType</code> (<code>github</code>, <code>feed</code> or <code>page</code>).</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">latest = {}
+for r in rows:
+    if r[&quot;product&quot;] not in latest or r[&quot;publishedAt&quot;] &gt; latest[r[&quot;product&quot;]][&quot;publishedAt&quot;]:
+        latest[r[&quot;product&quot;]] = r
+for r in sorted(latest.values(), key=lambda r: r[&quot;publishedAt&quot;], reverse=True):
+    flag = &quot; (pre-release)&quot; if r[&quot;isPrerelease&quot;] else &quot;&quot;
+    print(r[&quot;publishedAt&quot;][:10], r[&quot;product&quot;], r[&quot;version&quot;] + flag)
+</code></pre>
+<p>A saved run from 2026-11-11 tracked 12 GitHub repos with 5 entries each (60 rows). The newest entry per product:</p>
+<table>
+<thead>
+<tr>
+<th>Product</th>
+<th>Newest version</th>
+<th>Published</th>
+<th>Pre-release</th>
+<th>Pre-releases in its 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>vite</td>
+<td>v8.3.8</td>
+<td>2026-11-11</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>next.js</td>
+<td>v16.5.0-canary.47</td>
+<td>2026-11-10</td>
+<td>yes</td>
+<td>4</td>
+</tr>
+<tr>
+<td>grafana</td>
+<td>v13.2.6</td>
+<td>2026-11-10</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>prisma</td>
+<td>v8.1.0-dev.11</td>
+<td>2026-11-10</td>
+<td>yes</td>
+<td>5</td>
+</tr>
+<tr>
+<td>vscode</td>
+<td>v1.145.3</td>
+<td>2026-11-10</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>n8n</td>
+<td>v1.123.93</td>
+<td>2026-11-10</td>
+<td>no</td>
+<td>1</td>
+</tr>
+<tr>
+<td>tailwindcss</td>
+<td>v4.3.4</td>
+<td>2026-11-09</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>stripe-node</td>
+<td>v23.2.0-alpha.2</td>
+<td>2026-11-06</td>
+<td>yes</td>
+<td>4</td>
+</tr>
+<tr>
+<td>supabase</td>
+<td>v0.8.4</td>
+<td>2026-11-05</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>terraform</td>
+<td>v1.17.1</td>
+<td>2026-10-28</td>
+<td>no</td>
+<td>1</td>
+</tr>
+<tr>
+<td>deno</td>
+<td>v2.9.8</td>
+<td>2026-10-21</td>
+<td>no</td>
+<td>0</td>
+</tr>
+<tr>
+<td>react</td>
+<td>v19.3.1</td>
+<td>2026-10-14</td>
+<td>no</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li>15 of the 60 entries were pre-releases, canaries or alphas, mostly from three repos. If you only care about stable versions, send <code>"includePrereleases": false</code>.</li>
+<li>Release cadence differs a lot: some products had an entry in the last day, others had nothing for weeks. A weekly digest is a better fit than a daily one for most lists.</li>
+<li>The median entry was 56 words long; <code>summary</code> holds the start of the text so you can skim without opening each link.</li>
+</ul>
+<h2>Narrow to what matters</h2>
+<pre><code class="language-python">run_input = {
+    &quot;sources&quot;: [&quot;vercel/next.js&quot;, &quot;https://example.com/changelog&quot;],
+    &quot;maxPerSource&quot;: 10,
+    &quot;sinceDays&quot;: 30,
+    &quot;includePrereleases&quot;: False,
+    &quot;maxItems&quot;: 200,
+}
+</code></pre>
+<p><code>sources</code> accepts <code>owner/repo</code>, a GitHub URL, a feed URL or a changelog page URL. <code>sinceDays</code> drops older entries before they are charged.</p>
+<h2>Watch every week</h2>
+<p>Add <code>"onlyNew": true</code> and schedule the actor weekly in the Apify console (or run the script from cron). The first run returns the latest entries and remembers them; later runs return only entries published since. Connect the dataset to Slack, email or a Google Sheet with an Apify integration.</p>
+<h2>A ready-made script</h2>
+<p>The same steps, with flags and a CSV export, are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/changelog-monitor-python">changelog-monitor-python</a>. It includes real sample rows and offline tests.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/changelog-monitor-python
+cd changelog-monitor-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python changelog_monitor.py --source vercel/next.js facebook/react microsoft/vscode n8n-io/n8n supabase/supabase
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Pages without a feed are read for version headings. A changelog page with an unusual layout can return fewer entries than it shows; GitHub repos and feeds are the most reliable sources.</li>
+<li>GitHub release feeds hold only the latest 10 releases, so <code>--per-source</code> above 10 does not reach further back for GitHub sources.</li>
+<li>Busy repos publish many pre-releases. In the 60-row sample run, 15 entries were pre-releases or canaries; use <code>--no-prereleases</code> if you only want stable versions.</li>
+<li>Monitor memory is kept per product in your Apify account, so run the monitor from the same account each time.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg">Changelog Monitor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+</body></html>
