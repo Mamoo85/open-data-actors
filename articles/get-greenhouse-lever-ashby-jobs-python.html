@@ -1,0 +1,210 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Get open jobs from Greenhouse, Lever and Ashby career sites in Python</title><meta name="description" content="Pull every open role from company career sites through the public Greenhouse, Lever and Ashby job-board APIs with Python, then normalize seven applicant-tracking systems into one table."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/get-greenhouse-lever-ashby-jobs-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Get open jobs from Greenhouse, Lever and Ashby career sites in Python"><meta property="og:description" content="Pull every open role from company career sites through the public Greenhouse, Lever and Ashby job-board APIs with Python, then normalize seven applicant-tracking systems into one table."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/get-greenhouse-lever-ashby-jobs-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Get open jobs from Greenhouse, Lever and Ashby career sites in Python", "datePublished": "2026-12-08", "description": "Pull every open role from company career sites through the public Greenhouse, Lever and Ashby job-board APIs with Python, then normalize seven applicant-tracking systems into one table.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/get-greenhouse-lever-ashby-jobs-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Get open jobs from Greenhouse, Lever and Ashby career sites in Python"><meta name="twitter:description" content="Pull every open role from company career sites through the public Greenhouse, Lever and Ashby job-board APIs with Python, then normalize seven applicant-tracking systems into one table."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Get open jobs from Greenhouse, Lever and Ashby career sites in Python</h1>
+<p>Most tech companies do not host their own job listings. Their careers page is a thin layer over an applicant tracking system (ATS) such as Greenhouse, Lever or Ashby, and those systems publish every open role through a public JSON job-board API. No login, no scraping, no browser: one HTTP request returns the whole board.</p>
+<p>That makes career sites the cleanest source of hiring data there is. Job aggregators copy from them, often days later and with fields dropped. If you want to know what a company is hiring for, the ATS board is the primary source.</p>
+<p>This guide shows two ways to get the data into Python: calling each ATS API yourself (free, no account), and pulling many companies across seven ATS vendors in one schema through an Apify actor I maintain.</p>
+<h2>Option A: call the job-board APIs directly</h2>
+<p>Greenhouse, Lever and Ashby each expose a public endpoint keyed by the company's board name (the slug in its careers URL):</p>
+<pre><code class="language-python">import datetime as dt
+import requests
+
+def greenhouse(slug):
+    jobs = requests.get(f&quot;https://boards-api.greenhouse.io/v1/boards/{slug}/jobs&quot;, timeout=30).json()[&quot;jobs&quot;]
+    return [{&quot;company&quot;: slug, &quot;title&quot;: j[&quot;title&quot;], &quot;location&quot;: j[&quot;location&quot;][&quot;name&quot;],
+             &quot;posted&quot;: j[&quot;first_published&quot;][:10]} for j in jobs]
+
+def lever(slug):
+    jobs = requests.get(f&quot;https://api.lever.co/v0/postings/{slug}?mode=json&quot;, timeout=30).json()
+    return [{&quot;company&quot;: slug, &quot;title&quot;: j[&quot;text&quot;], &quot;location&quot;: j[&quot;categories&quot;].get(&quot;location&quot;),
+             &quot;posted&quot;: dt.datetime.fromtimestamp(j[&quot;createdAt&quot;] / 1000, dt.timezone.utc).date().isoformat()} for j in jobs]
+
+def ashby(slug):
+    jobs = requests.get(f&quot;https://api.ashbyhq.com/posting-api/job-board/{slug}&quot;, timeout=30).json()[&quot;jobs&quot;]
+    return [{&quot;company&quot;: slug, &quot;title&quot;: j[&quot;title&quot;], &quot;location&quot;: j[&quot;location&quot;],
+             &quot;posted&quot;: j[&quot;publishedAt&quot;][:10]} for j in jobs]
+
+rows = greenhouse(&quot;airbnb&quot;) + lever(&quot;spotify&quot;) + ashby(&quot;ramp&quot;)
+for company in (&quot;airbnb&quot;, &quot;spotify&quot;, &quot;ramp&quot;):
+    mine = [r for r in rows if r[&quot;company&quot;] == company]
+    print(company, len(mine), &quot;open roles, newest posted&quot;, max(r[&quot;posted&quot;] for r in mine))
+</code></pre>
+<p>On 8 December 2026 this printed:</p>
+<pre><code>airbnb 185 open roles, newest posted 2026-12-08
+spotify 104 open roles, newest posted 2026-12-07
+ramp 185 open roles, newest posted 2026-12-08
+</code></pre>
+<p>Three requests, 474 open roles, each with a posting date. Notice how much the three functions differ, though. The same three facts live in different places on each vendor:</p>
+<table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Greenhouse</th>
+<th>Lever</th>
+<th>Ashby</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job title</td>
+<td><code>title</code></td>
+<td><code>text</code></td>
+<td><code>title</code></td>
+</tr>
+<tr>
+<td>Location</td>
+<td><code>location.name</code></td>
+<td><code>categories.location</code></td>
+<td><code>location</code></td>
+</tr>
+<tr>
+<td>Posted</td>
+<td><code>first_published</code> (ISO string)</td>
+<td><code>createdAt</code> (milliseconds)</td>
+<td><code>publishedAt</code> (ISO string)</td>
+</tr>
+</tbody>
+</table>
+<p>Salary is worse: each vendor exposes pay differently (when the company fills it in at all), often only inside the job description text.</p>
+<p>Option A is the right call when you track a handful of companies on one or two vendors. It gets harder as the list grows. You have to know which ATS each company uses and its exact board name, Workable, SmartRecruiters and Recruitee each add their own shapes, and some companies run their own careers site with no ATS API at all.</p>
+<h2>Option B: many companies, seven ATS sources, one schema</h2>
+<p>The <a href="https://apify.com/transparent_meteorite/ats-open-roles?fpr=rnmakg">ATS Jobs Scraper</a> takes a list of company names or career-site URLs, works out which system each one uses, and returns one normalized row per job from Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee, plus career pages that publish schema.org <code>JobPosting</code> data. You call it with the official <code>apify-client</code> package:</p>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/ats-open-roles&quot;).call(run_input={
+    &quot;companies&quot;: [
+        &quot;airbnb&quot;,
+        &quot;stripe&quot;,
+        &quot;https://jobs.lever.co/spotify&quot;,
+        &quot;ramp&quot;,
+        &quot;https://apply.workable.com/blueground/&quot;,
+        &quot;https://jobs.smartrecruiters.com/ServiceNow&quot;,
+        &quot;https://bunq.recruitee.com&quot;,
+        &quot;https://tibber.teamtailor.com/jobs&quot;,
+    ],
+    &quot;maxJobsPerCompany&quot;: 5,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+jobs = list(client.dataset(dataset_id).iterate_items())
+
+for j in jobs[:4]:
+    print(j[&quot;company&quot;], &quot;|&quot;, j[&quot;ats&quot;], &quot;|&quot;, j[&quot;title&quot;], &quot;|&quot;, j[&quot;location&quot;], &quot;|&quot;, j[&quot;postedAt&quot;][:10])
+</code></pre>
+<pre><code>Airbnb | greenhouse | Senior Software Engineer Guest &amp; Host | Remote, USA | 2026-10-02
+Airbnb | greenhouse | Software Engineer, Passport &amp; Commerce, Android | Remote, USA | 2026-10-01
+Airbnb | greenhouse | Senior Sales Operations Lead | United States | 2026-10-01
+Airbnb | greenhouse | Staff UX Writer, AI | United States | 2026-10-01
+</code></pre>
+<p>(<code>apify-client</code> 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.)</p>
+<p>A run with this input on 5 October 2026 returned 40 jobs, 5 per company, from seven different sources:</p>
+<table>
+<thead>
+<tr>
+<th>Company</th>
+<th>Source</th>
+<th>Jobs</th>
+<th>With salary</th>
+<th>Remote</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Airbnb</td>
+<td>Greenhouse</td>
+<td>5</td>
+<td>3</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Stripe</td>
+<td>Greenhouse</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Spotify</td>
+<td>Lever</td>
+<td>5</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Ramp</td>
+<td>Ashby</td>
+<td>5</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Blueground</td>
+<td>Workable</td>
+<td>5</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>ServiceNow</td>
+<td>SmartRecruiters</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>bunq</td>
+<td>Recruitee</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Tibber</td>
+<td>schema.org JobPosting</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Every row has the same fields whatever the source: <code>company</code>, <code>ats</code>, <code>jobId</code>, <code>title</code>, <code>department</code>, <code>location</code>, <code>remote</code>, <code>workplaceType</code>, <code>employmentType</code>, <code>postedAt</code>, <code>updatedAt</code>, <code>applyUrl</code>, <code>salaryMin</code>, <code>salaryMax</code>, <code>salaryCurrency</code>, <code>salaryPeriod</code> and the plain-text <code>descriptionText</code>. Pricing is $0.001 per job on the Apify free plan (lower on paid plans), so this 40-job pull cost about 4 cents.</p>
+<p>Three companies (Airbnb, Stripe, Ramp) were entered as bare names; the actor found their boards itself. The others were pasted as career-site URLs, which works for any vendor.</p>
+<h2>Find the jobs that publish pay</h2>
+<p>Salary transparency laws in several US states mean more postings now carry a range. With one schema, filtering for them is one line:</p>
+<pre><code class="language-python">paid = [j for j in jobs if j[&quot;salaryMin&quot;] is not None]
+for j in sorted(paid, key=lambda j: j[&quot;salaryMax&quot;], reverse=True):
+    print(f'{j[&quot;company&quot;]:8} {j[&quot;title&quot;][:45]:45} {j[&quot;salaryMin&quot;]:&gt;7,}-{j[&quot;salaryMax&quot;]:&gt;7,} {j[&quot;salaryCurrency&quot;]} / {j[&quot;salaryPeriod&quot;]}')
+</code></pre>
+<pre><code>Ramp     Design Systems Lead                           280,000-385,000 USD / year
+Airbnb   Senior Sales Operations Lead                  204,000-249,000 USD / year
+Airbnb   Staff UX Writer, AI                           180,000-223,000 USD / year
+Airbnb   Software Engineer, Passport &amp; Commerce, Andro 162,000-186,000 USD / year
+Ramp     Senior Analyst, Global Mobility &amp; Immigration  88,000-154,000 USD / year
+Ramp     Senior Analyst, Employee Lifecycle Data (Work  90,000-120,000 USD / year
+Ramp     Partner Development Representative | Accounti 110,000-120,000 USD / year
+Ramp     Customer Experience Associate - London         39,000- 43,000 GBP / year
+</code></pre>
+<p>Eight of the 40 jobs carried a structured range, all from Airbnb and Ramp. Keep <code>salaryCurrency</code> next to the numbers: the London role is in pounds, and sorting mixed currencies as if they were one is an easy mistake.</p>
+<h2>Only new roles on each run</h2>
+<p>For a daily feed you want roles you have not seen yet. Turn on <code>onlyNewSinceLastRun</code> and keep the same <code>stateStoreName</code> between runs; the actor remembers every job it delivered in that store, so later runs return, and charge for, only new postings:</p>
+<pre><code class="language-python">run_input = {
+    &quot;companies&quot;: [&quot;airbnb&quot;, &quot;stripe&quot;, &quot;ramp&quot;],
+    &quot;keywords&quot;: [&quot;engineer&quot;],
+    &quot;remoteOnly&quot;: True,
+    &quot;onlyNewSinceLastRun&quot;: True,
+    &quot;stateStoreName&quot;: &quot;eng-remote-watch&quot;,
+}
+</code></pre>
+<p>Put that input on an Apify schedule (for example every weekday at 7 AM) and point the run's webhook at Slack, a Google Sheet or your own endpoint. If you also want to know which roles were taken down, <code>monitorMode</code> with <code>reportRemoved</code> adds rows for jobs that disappeared since the last run.</p>
+<h2>Limits worth knowing</h2>
+<ul>
+<li><strong>Only what the company posts.</strong> If a company does not list a role on its board, or lists it only on LinkedIn, it is not here. Some companies keep evergreen postings open for months.</li>
+<li><strong>Locations are free text.</strong> Each company writes its own: Stripe lists some roles as "N/A", and SmartRecruiters can return "Sydney, , Australia" when the region is blank. Normalize before you group by city.</li>
+<li><strong>Departments are company-specific.</strong> Stripe prefixes cost-center numbers ("8412 Subscriptions"); Blueground files most roles under "Shared Services". Map them to your own categories if you compare companies.</li>
+<li><strong>Workday is separate.</strong> Large enterprises often use Workday, which has a different API. A companion <a href="https://apify.com/transparent_meteorite/workday-jobs-scraper?fpr=rnmakg">Workday Jobs Scraper</a> covers those boards.</li>
+<li><strong>Respect the source.</strong> These are public endpoints meant for job distribution. Keep request rates modest and use the data for research, job search or market analysis, not to repost listings as your own.</li>
+</ul>
+<hr />
+<p><em>Disclosure: I build and maintain the ATS Jobs Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. Option A was run on 8 December 2026; the Option B figures come from a saved run of 5 October 2026.</em></p>
+</body></html>
