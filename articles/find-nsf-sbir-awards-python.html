@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find NSF SBIR awards by state or topic with Python</title><meta name="description" content="List NSF SBIR and STTR small business awards from Python by state, topic or amount, with awardee, award amount, dates and program."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-nsf-sbir-awards-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find NSF SBIR awards by state or topic with Python"><meta property="og:description" content="List NSF SBIR and STTR small business awards from Python by state, topic or amount, with awardee, award amount, dates and program."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-nsf-sbir-awards-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find NSF SBIR awards by state or topic with Python", "datePublished": "2026-12-08", "description": "List NSF SBIR and STTR small business awards from Python by state, topic or amount, with awardee, award amount, dates and program.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-nsf-sbir-awards-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find NSF SBIR awards by state or topic with Python"><meta name="twitter:description" content="List NSF SBIR and STTR small business awards from Python by state, topic or amount, with awardee, award amount, dates and program."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find NSF SBIR awards by state or topic with Python</h1>
+<p>The National Science Foundation funds small deep-tech companies through its SBIR and STTR programs, and every award is public. This guide lists recent NSF SBIR awards from Python, so you can see which startups just got non-dilutive money.</p>
+<h2>The free route first</h2>
+<p><a href="https://www.nsf.gov/awardsearch/">NSF Award Search</a> is free to search and export, and NSF offers a free public awards API. For a one-off list, use the NSF website.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/nsf-sbir-awards?fpr=rnmakg">NSF SBIR Awards Scraper</a> I maintain wraps that API in a few plain inputs (program, topic, state, amount, date window), returns flat rows, and runs on a schedule.</p>
+<h2>List recent SBIR awards</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/nsf-sbir-awards&quot;).call(run_input={&quot;programType&quot;: &quot;sbir&quot;, &quot;sinceDays&quot;: 365, &quot;maxItems&quot;: 50})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object).</p>
+<p>Each row has <code>awardId</code>, <code>title</code>, <code>awardee</code>, <code>awardeeCity</code>, <code>state</code>, <code>pi</code>, <code>piEmail</code>, <code>amount</code>, <code>awardDate</code>, <code>startDate</code>, <code>endDate</code>, <code>directorate</code>, <code>program</code>, <code>programType</code>, <code>programOfficer</code>, <code>uei</code>, <code>abstractSnippet</code>, <code>awardUrl</code>.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import defaultdict
+
+by_state = defaultdict(int)
+for r in rows:
+    by_state[r[&quot;state&quot;]] += r[&quot;amount&quot;] or 0
+print(sorted(by_state.items(), key=lambda kv: -kv[1])[:5])
+for r in sorted(rows, key=lambda r: r[&quot;amount&quot;] or 0, reverse=True)[:5]:
+    print(r[&quot;amount&quot;], r[&quot;awardee&quot;], r[&quot;state&quot;], r[&quot;program&quot;], r[&quot;awardDate&quot;])
+</code></pre>
+<p>A saved run from 2026-11-13 returned 30 SBIR awards dated 2026-06-17 to 2026-09-14, totalling $27,553,330. Programs: SBIR Phase II (17), SBIR Phase I (11), SBIR Fast-Track (2).</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Awards</th>
+<th>Total awarded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CA</td>
+<td>8</td>
+<td>$7,146,745</td>
+</tr>
+<tr>
+<td>MA</td>
+<td>4</td>
+<td>$3,103,485</td>
+</tr>
+<tr>
+<td>AZ</td>
+<td>2</td>
+<td>$2,484,697</td>
+</tr>
+<tr>
+<td>TX</td>
+<td>1</td>
+<td>$1,554,959</td>
+</tr>
+<tr>
+<td>MD</td>
+<td>2</td>
+<td>$1,554,929</td>
+</tr>
+<tr>
+<td>TN</td>
+<td>1</td>
+<td>$1,550,000</td>
+</tr>
+</tbody>
+</table>
+<p>The largest awards in that run:</p>
+<table>
+<thead>
+<tr>
+<th>Amount</th>
+<th>Awardee</th>
+<th>State</th>
+<th>Program</th>
+<th>Award date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1,554,959</td>
+<td>HEXASPEC INC</td>
+<td>TX</td>
+<td>SBIR Fast-Track</td>
+<td>2026-08-24</td>
+</tr>
+<tr>
+<td>$1,550,000</td>
+<td>AI SCOPE INC</td>
+<td>TN</td>
+<td>SBIR Fast-Track</td>
+<td>2026-09-09</td>
+</tr>
+<tr>
+<td>$1,250,000</td>
+<td>SUFFICIENTLY ADVANCED, INC.</td>
+<td>CA</td>
+<td>SBIR Phase II</td>
+<td>2026-09-03</td>
+</tr>
+<tr>
+<td>$1,250,000</td>
+<td>L5 AUTOMATION INC.</td>
+<td>CA</td>
+<td>SBIR Phase II</td>
+<td>2026-08-27</td>
+</tr>
+<tr>
+<td>$1,250,000</td>
+<td>Earth Mapping International, Inc.</td>
+<td>GA</td>
+<td>SBIR Phase II</td>
+<td>2026-08-27</td>
+</tr>
+</tbody>
+</table>
+<h2>How to read it</h2>
+<ul>
+<li><code>amount</code> is NSF's estimated total for the award; <code>fundsObligatedUsd</code> is what has been obligated so far.</li>
+<li>Phase I awards are small feasibility grants; Phase II awards are larger and follow a successful Phase I.</li>
+<li><code>awardDate</code> is when NSF made the award; <code>startDate</code> is when the work begins.</li>
+<li><code>uei</code> is the company's federal Unique Entity ID, useful to join with other federal records.</li>
+</ul>
+<h2>Narrow it</h2>
+<pre><code class="language-python">run_input = {
+    &quot;programType&quot;: &quot;sbir_sttr&quot;,
+    &quot;searchText&quot;: &quot;battery&quot;,
+    &quot;states&quot;: [&quot;MI&quot;, &quot;OH&quot;],
+    &quot;minAmount&quot;: 250000,
+    &quot;sinceDays&quot;: 180,
+    &quot;maxItems&quot;: 200,
+}
+</code></pre>
+<p>Set <code>programType</code> to <code>sbir</code>, <code>sttr</code>, <code>sbir_sttr</code> or <code>all</code> (every NSF award, not only small business).</p>
+<h2>Watch every week</h2>
+<p>Schedule a weekly run with a short <code>sinceDays</code> window and keep the award IDs you have already seen; new IDs are fresh awards.</p>
+<h2>Other public funding data</h2>
+<p>Two more actors from the same publisher cover the rest of the federal funding picture:</p>
+<ul>
+<li><a href="https://apify.com/transparent_meteorite/nih-research-grants-awarded?fpr=rnmakg">NIH Research Grants Awarded Tracker</a>: NIH research grants by fiscal year, state, institute or topic.</li>
+<li><a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg">Federal Grants &amp; Contracts Finder</a>: open Grants.gov opportunities and USAspending awards.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>In the saved run all 30 rows had a principal investigator email (30 of 30). These are work contacts published by NSF; follow anti-spam law and keep outreach relevant to the award.</li>
+<li>NSF posts awards with a lag, so the newest awards can take some days to appear.</li>
+<li>Only NSF awards are covered. Other agencies run their own SBIR programs.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/nsf-sbir-awards?fpr=rnmakg">NSF SBIR Awards Scraper</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-13; the code on this page was checked on 2026-12-08 against those saved rows, not against a new live run.</em></p>
+</body></html>
