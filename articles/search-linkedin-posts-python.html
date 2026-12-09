@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Search LinkedIn posts by keyword from Python</title><meta name="description" content="Pull public LinkedIn posts for a search phrase into Python, compare engagement by phrase, author type and post format, and export to CSV. Real rows, runnable code."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/search-linkedin-posts-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Search LinkedIn posts by keyword from Python"><meta property="og:description" content="Pull public LinkedIn posts for a search phrase into Python, compare engagement by phrase, author type and post format, and export to CSV. Real rows, runnable code."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/search-linkedin-posts-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Search LinkedIn posts by keyword from Python", "datePublished": "2026-12-09", "description": "Pull public LinkedIn posts for a search phrase into Python, compare engagement by phrase, author type and post format, and export to CSV. Real rows, runnable code.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/search-linkedin-posts-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Search LinkedIn posts by keyword from Python"><meta name="twitter:description" content="Pull public LinkedIn posts for a search phrase into Python, compare engagement by phrase, author type and post format, and export to CSV. Real rows, runnable code."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Search LinkedIn posts by keyword from Python</h1>
+<p>LinkedIn is where people announce launches, hires and opinions in public, which makes keyword search over posts useful for market research, lead lists and competitor watching. The catch is that LinkedIn gives developers no simple way to search other people's posts. This guide pulls posts for a phrase into Python and shows what the numbers can and cannot tell you.</p>
+<h2>The free route first</h2>
+<p>For a handful of phrases, use LinkedIn's own search box with the Posts filter while logged in, and copy what you need. That is free and fine for a one-off.</p>
+<p>LinkedIn's official APIs are built for managing your own pages and posts and for approved partners. They are not a general keyword search over other people's posts. When you need many phrases, repeated runs, or the data in a table, the LinkedIn Posts Search actor, an Apify actor I maintain, reads public posts without a login and returns one row per post.</p>
+<h2>Pull posts for a few phrases</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run_input = {
+    &quot;searchQueries&quot;: [
+        &quot;we are hiring&quot;,
+        &quot;product launch&quot;
+    ],
+    &quot;postedLimit&quot;: &quot;month&quot;,
+    &quot;maxPosts&quot;: 30,
+    &quot;scrapeComments&quot;: False
+}
+run = client.actor(&quot;transparent_meteorite/linkedin-posts-search&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+posts = list(client.dataset(dataset_id).iterate_items())
+print(len(posts), &quot;posts&quot;)
+</code></pre>
+<pre><code class="language-text">54 posts
+</code></pre>
+<p>(apify-client 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.) Each row has <code>postUrl</code>, <code>activityId</code>, <code>publishedAt</code>, <code>text</code>, <code>headline</code>, <code>authorName</code>, <code>authorType</code> (person or company), <code>authorFollowers</code>, <code>likes</code>, <code>comments</code>, <code>mediaType</code>, <code>hashtags</code>, <code>engagement</code> and <code>sourceInput</code>, the phrase that found the post. Turning on <code>scrapeComments</code> adds the public comments in <code>commentsList</code>; this tutorial leaves it off.</p>
+<h2>Read the results</h2>
+<p>These are real rows from a saved run on 13 November 2026: 54 posts published between 2026-10-13 and 2026-11-13, from two phrases.</p>
+<table>
+<thead><tr><th>Phrase</th><th>Posts</th><th>Avg likes</th><th>Median likes</th><th>Company authors</th></tr></thead>
+<tbody>
+<tr><td>product launch</td><td>24</td><td>50.8</td><td>13.5</td><td>5</td></tr>
+<tr><td>we are hiring</td><td>30</td><td>32.4</td><td>22.0</td><td>10</td></tr>
+</tbody>
+</table>
+<pre><code class="language-python">from collections import defaultdict
+from statistics import mean, median
+
+by_phrase = defaultdict(list)
+for post in posts:
+    by_phrase[post[&quot;sourceInput&quot;]].append(post)
+for phrase, items in by_phrase.items():
+    likes = [p[&quot;likes&quot;] for p in items]
+    companies = sum(1 for p in items if p[&quot;authorType&quot;] == &quot;company&quot;)
+    print(f&quot;{phrase:&lt;16}{len(items):&gt;4} posts  avg likes {mean(likes):&gt;6.1f}  median {median(likes):&gt;5.1f}  company authors {companies}&quot;)
+</code></pre>
+<pre><code class="language-text">product launch    24 posts  avg likes   50.8  median  13.5  company authors 5
+we are hiring     30 posts  avg likes   32.4  median  22.0  company authors 10
+</code></pre>
+<p>"product launch" posts averaged 50.8 likes against 32.4 for "we are hiring", but in both phrases the median sits below the average because a few posts take most of the reactions. Quote the median when you describe a typical post.</p>
+<h2>Engagement by author type and format</h2>
+<table>
+<thead><tr><th>Author type</th><th>Posts</th><th>Avg likes</th><th>Median likes</th></tr></thead>
+<tbody>
+<tr><td>company</td><td>15</td><td>16.6</td><td>9.0</td></tr>
+<tr><td>person</td><td>39</td><td>49.8</td><td>21.0</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Post type</th><th>Posts</th><th>Avg likes</th></tr></thead>
+<tbody>
+<tr><td>article</td><td>3</td><td>178.7</td></tr>
+<tr><td>video</td><td>4</td><td>110.5</td></tr>
+<tr><td>image</td><td>23</td><td>27.3</td></tr>
+<tr><td>reshare</td><td>3</td><td>25.3</td></tr>
+<tr><td>text</td><td>21</td><td>24.2</td></tr>
+</tbody>
+</table>
+<pre><code class="language-python">by_type = defaultdict(list)
+for post in posts:
+    by_type[post[&quot;mediaType&quot;]].append(post[&quot;likes&quot;])
+for kind, likes in sorted(by_type.items(), key=lambda kv: -mean(kv[1])):
+    print(f&quot;{kind:&lt;10}{len(likes):&gt;4} posts  avg likes {mean(likes):&gt;6.1f}&quot;)
+</code></pre>
+<pre><code class="language-text">article      3 posts  avg likes  178.7
+video        4 posts  avg likes  110.5
+image       23 posts  avg likes   27.3
+reshare      3 posts  avg likes   25.3
+text        21 posts  avg likes   24.2
+</code></pre>
+<p>Treat the small groups with care: a type with 3 or 4 posts is an anecdote, not a benchmark. Pull more posts per phrase before you draw a conclusion about formats.</p>
+<h2>The most engaged posts</h2>
+<pre><code class="language-python">ranked = sorted(posts, key=lambda p: p[&quot;likes&quot;] + p[&quot;comments&quot;], reverse=True)
+for p in ranked[:5]:
+    print(f&quot;{p[&#x27;likes&#x27;]:&gt;5} likes {p[&#x27;comments&#x27;]:&gt;4} comments  {p[&#x27;authorType&#x27;]:&lt;8} {p[&#x27;authorFollowers&#x27;]:&gt;9,} followers  {p[&#x27;headline&#x27;][:50]}&quot;)
+</code></pre>
+<pre><code class="language-text">  397 likes  180 comments  person       6,267 followers  FORKOFF now plans every product launch strategy fo
+  262 likes   61 comments  person      20,686 followers  Today, we’re introducing Open Sidekick.
+  177 likes   14 comments  person     141,146 followers  A product launch shouldn’t need a full video produ
+  153 likes   23 comments  person      20,718 followers  We&#x27;re hiring Product Managers at Outset.
+  105 likes    8 comments  person       1,406 followers  We are hiring and I am the Hiring Manager!
+</code></pre>
+<p>Compare the follower counts with the likes. A post with many reactions from a small account is usually more interesting for research than the same count from a large brand.</p>
+<h2>Narrow it before you pay for it</h2>
+<p>Keyword search returns a lot of seller content: for "we are hiring" you mostly get job ads from companies and recruiters, not discussion. The actor can filter before it charges, with <code>minLikes</code>, <code>contentType</code> (text, image, video, document, article, reshare) and <code>authorKeywords</code> for the author's headline. You can also filter the rows locally:</p>
+<pre><code class="language-python">substantive = [p for p in posts if p[&quot;mediaType&quot;] in (&quot;text&quot;, &quot;article&quot;) and p[&quot;likes&quot;] &gt;= 10]
+print(len(substantive), &quot;of&quot;, len(posts), &quot;posts are text or article posts with 10+ likes&quot;)
+for p in substantive[:3]:
+    print(p[&quot;publishedAt&quot;][:10], p[&quot;authorType&quot;], p[&quot;mediaType&quot;], p[&quot;likes&quot;], &quot;likes&quot;)
+</code></pre>
+<pre><code class="language-text">15 of 54 posts are text or article posts with 10+ likes
+2026-10-14 person article 95 likes
+2026-10-15 person text 68 likes
+2026-10-19 company article 44 likes
+</code></pre>
+<h2>Watch a phrase every week</h2>
+<p>Run the same input on a schedule and keep only posts you have not seen:</p>
+<pre><code class="language-python">import json
+import pathlib
+
+seen_path = pathlib.Path(&quot;seen_posts.json&quot;)
+seen = set(json.loads(seen_path.read_text())) if seen_path.exists() else set()
+new_posts = [p for p in posts if p[&quot;activityId&quot;] not in seen]
+print(len(new_posts), &quot;new posts out of&quot;, len(posts))
+seen_path.write_text(json.dumps(sorted(seen | {p[&quot;activityId&quot;] for p in posts})))
+</code></pre>
+<pre><code class="language-text">54 new posts out of 54
+</code></pre>
+<p>On the first run every post is new; from the second run on, only fresh ones remain.</p>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/linkedin-posts-search-python">linkedin-posts-search-python</a> repo wraps this into one command that writes a CSV and prints a summary:</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/linkedin-posts-search-python
+pip install -r requirements.txt
+python linkedin_posts.py &quot;product launch&quot; &quot;we are hiring&quot;
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Only public posts that a logged-out visitor can see. No private profiles, no connections-only posts.</li>
+<li>Keyword search is not exhaustive: it returns what LinkedIn surfaces for the phrase, newest-window first, up to the limits you set.</li>
+<li>Likes and comments are counts at scrape time; they keep growing for days. <code>reposts</code> is often empty.</li>
+<li>Posts by private people can contain personal details. Store and use them with the privacy rules that apply to you (GDPR, CCPA), and do not message people from scraped posts without checking the rules on cold outreach.</li>
+<li>Row counts are small here on purpose. Averages over 54 posts are a demonstration, not a benchmark.</li>
+</ul>
+<p>**Disclosure:** I build and maintain the LinkedIn Posts Search on Apify. It is a paid, pay-per-result actor (see its Pricing tab for the current rate), and the Apify links on this page include my referral code. Drafted with AI assistance. Figures are from real actor rows dated 13 November 2026; the code was checked on 2026-12-09 against those saved rows, not a live run.</p>
+</body></html>

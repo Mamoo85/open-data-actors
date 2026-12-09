@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compare Instagram post engagement across public accounts in Python</title><meta name="description" content="Pull recent posts from public Instagram accounts into Python, compare likes and comments per account and per format, and export to CSV. Real rows, runnable code."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/instagram-posts-engagement-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Compare Instagram post engagement across public accounts in Python"><meta property="og:description" content="Pull recent posts from public Instagram accounts into Python, compare likes and comments per account and per format, and export to CSV. Real rows, runnable code."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/instagram-posts-engagement-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Compare Instagram post engagement across public accounts in Python", "datePublished": "2026-12-09", "description": "Pull recent posts from public Instagram accounts into Python, compare likes and comments per account and per format, and export to CSV. Real rows, runnable code.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/instagram-posts-engagement-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Compare Instagram post engagement across public accounts in Python"><meta name="twitter:description" content="Pull recent posts from public Instagram accounts into Python, compare likes and comments per account and per format, and export to CSV. Real rows, runnable code."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Compare Instagram post engagement across public accounts in Python</h1>
+<p>Follower counts do not tell you what an account's posts earn. To benchmark competitors or compare creators you need the posts themselves: likes, comments, play counts for video, and the format of each post. This guide pulls recent posts from public accounts into Python and compares them fairly.</p>
+<h2>The free route first</h2>
+<p>For a few accounts, open the profile and read the numbers off the posts. Instagram's official Graph API has a Business Discovery feature that reads other Business and Creator accounts. It needs your own Instagram professional account connected to a Facebook Page and an approved Meta app, and it does not cover personal accounts. If that fits, use it: it is free and official.</p>
+<p>When you need personal accounts too, many handles, or no Meta app, the Instagram Posts Scraper, an Apify actor I maintain, reads what Instagram shows a logged-out visitor and returns one row per post.</p>
+<h2>Pull the latest posts for several accounts</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run_input = {
+    &quot;username&quot;: [
+        &quot;nasa&quot;,
+        &quot;natgeo&quot;,
+        &quot;nike&quot;,
+        &quot;bbcnews&quot;,
+        &quot;airbnb&quot;,
+        &quot;spotify&quot;
+    ],
+    &quot;resultsLimit&quot;: 6,
+    &quot;dataDetailLevel&quot;: &quot;detailedData&quot;
+}
+run = client.actor(&quot;transparent_meteorite/instagram-posts-scraper&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+posts = list(client.dataset(dataset_id).iterate_items())
+print(len(posts), &quot;posts&quot;)
+</code></pre>
+<pre><code class="language-text">36 posts
+</code></pre>
+<p>(apify-client 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.) Each row has <code>ownerUsername</code>, <code>type</code> (Image, Sidecar for a carousel, or Video), <code>url</code>, <code>shortCode</code>, <code>timestamp</code>, <code>likesCount</code>, <code>commentsCount</code>, <code>videoPlayCount</code>, <code>caption</code>, <code>hashtags</code>, <code>mentions</code>, <code>isPinned</code> and <code>locationName</code>. The comments sit in <code>latestComments</code>; this tutorial does not use them.</p>
+<h2>Compare accounts</h2>
+<p>These are real rows from a saved run on 13 November 2026: the latest 6 posts from each of 6 public accounts.</p>
+<table>
+<thead><tr><th>Account</th><th>Posts</th><th>Avg likes</th><th>Median likes</th><th>Avg comments</th></tr></thead>
+<tbody>
+<tr><td>nasa</td><td>6</td><td>187,848</td><td>135,434</td><td>1,126</td></tr>
+<tr><td>natgeo</td><td>6</td><td>24,611</td><td>6,337</td><td>354</td></tr>
+<tr><td>nike</td><td>6</td><td>66,254</td><td>61,052</td><td>416</td></tr>
+<tr><td>bbcnews</td><td>6</td><td>4,320</td><td>2,285</td><td>105</td></tr>
+<tr><td>airbnb</td><td>6</td><td>766</td><td>488</td><td>40</td></tr>
+<tr><td>spotify</td><td>6</td><td>5,884</td><td>2,370</td><td>98</td></tr>
+</tbody>
+</table>
+<pre><code class="language-python">from statistics import mean, median
+
+for name in sorted({p[&quot;ownerUsername&quot;] for p in posts}):
+    mine = [p for p in posts if p[&quot;ownerUsername&quot;] == name]
+    likes = [p[&quot;likesCount&quot;] for p in mine]
+    comments = [p[&quot;commentsCount&quot;] for p in mine]
+    print(f&quot;{name:&lt;10}{len(mine):&gt;3} posts  avg likes {mean(likes):&gt;11,.0f}  median {median(likes):&gt;11,.0f}  avg comments {mean(comments):&gt;8,.0f}&quot;)
+</code></pre>
+<pre><code class="language-text">airbnb      6 posts  avg likes         766  median         488  avg comments       40
+bbcnews     6 posts  avg likes       4,320  median       2,285  avg comments      105
+nasa        6 posts  avg likes     187,848  median     135,434  avg comments    1,126
+natgeo      6 posts  avg likes      24,611  median       6,337  avg comments      354
+nike        6 posts  avg likes      66,254  median      61,052  avg comments      416
+spotify     6 posts  avg likes       5,884  median       2,370  avg comments       98
+</code></pre>
+<p>Raw likes mostly track account size, so compare each account to itself. The average is pulled up by single big posts; the median is closer to a normal post.</p>
+<h2>Which format does best</h2>
+<p>Compare each post with its own account's median, so a large account does not drown out a small one. A value above 1.00 means better than that account's typical post:</p>
+<table>
+<thead><tr><th>Post type</th><th>Posts</th><th>Median vs own account median</th></tr></thead>
+<tbody>
+<tr><td>Image</td><td>2</td><td>1.64</td></tr>
+<tr><td>Sidecar</td><td>14</td><td>1.39</td></tr>
+<tr><td>Video</td><td>20</td><td>0.76</td></tr>
+</tbody>
+</table>
+<pre><code class="language-python">relative = {}
+for name in {p[&quot;ownerUsername&quot;] for p in posts}:
+    mine = [p for p in posts if p[&quot;ownerUsername&quot;] == name]
+    base = median(p[&quot;likesCount&quot;] for p in mine)
+    for p in mine:
+        relative.setdefault(p[&quot;type&quot;], []).append(p[&quot;likesCount&quot;] / base)
+for kind, values in sorted(relative.items(), key=lambda kv: -median(kv[1])):
+    print(f&quot;{kind:&lt;8}{len(values):&gt;3} posts  median {median(values):.2f}x of own median&quot;)
+</code></pre>
+<pre><code class="language-text">Image     2 posts  median 1.64x of own median
+Sidecar  14 posts  median 1.39x of own median
+Video    20 posts  median 0.76x of own median
+</code></pre>
+<p>Image posts are a very small group here. With 6 accounts and 36 posts this shows a method, not a result; use more accounts and more posts per account before you decide what to publish.</p>
+<h2>Video play counts</h2>
+<p>Plays exist only for videos and reels. Photos and carousels return none, so handle the empty value:</p>
+<pre><code class="language-python">videos = [p for p in posts if p[&quot;type&quot;] == &quot;Video&quot;]
+plays = [p[&quot;videoPlayCount&quot;] for p in videos if p[&quot;videoPlayCount&quot;]]
+print(len(videos), &quot;videos,&quot;, len(plays), &quot;with a play count&quot;)
+print(f&quot;median plays {median(plays):,.0f} vs median likes on the same posts {median(p[&#x27;likesCount&#x27;] for p in videos):,.0f}&quot;)
+</code></pre>
+<pre><code class="language-text">20 videos, 19 with a play count
+median plays 536,732 vs median likes on the same posts 4,192
+</code></pre>
+<h2>Hashtags</h2>
+<pre><code class="language-python">tagged = [p[&quot;likesCount&quot;] for p in posts if p[&quot;hashtags&quot;]]
+untagged = [p[&quot;likesCount&quot;] for p in posts if not p[&quot;hashtags&quot;]]
+print(f&quot;{len(tagged)} posts with hashtags, median likes {median(tagged):,.0f}&quot;)
+print(f&quot;{len(untagged)} posts without, median likes {median(untagged):,.0f}&quot;)
+</code></pre>
+<pre><code class="language-text">14 posts with hashtags, median likes 6,337
+22 posts without, median likes 4,345
+</code></pre>
+<p>14 of the 36 posts carry hashtags. Mixing accounts of very different sizes makes this comparison weak, so treat it as an example of the calculation.</p>
+<h2>Save to CSV</h2>
+<pre><code class="language-python">import csv
+
+with open(&quot;posts.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.writer(f)
+    w.writerow([&quot;account&quot;, &quot;type&quot;, &quot;likes&quot;, &quot;comments&quot;, &quot;url&quot;])
+    for p in posts:
+        w.writerow([p[&quot;ownerUsername&quot;], p[&quot;type&quot;], p[&quot;likesCount&quot;], p[&quot;commentsCount&quot;], p[&quot;url&quot;]])
+print(&quot;wrote&quot;, len(posts), &quot;rows&quot;)
+</code></pre>
+<pre><code class="language-text">wrote 36 rows
+</code></pre>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/instagram-posts-scraper-python">instagram-posts-scraper-python</a> repo wraps this into one command that writes a CSV and prints a summary:</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/instagram-posts-scraper-python
+pip install -r requirements.txt
+python instagram_posts.py nasa natgeo
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Public accounts only, and only what a logged-out visitor can see. Private accounts return nothing.</li>
+<li>Likes and comments are counts at scrape time. Reach, saves and shares are not public.</li>
+<li>Play counts exist for videos and reels only; photos and carousels have none.</li>
+<li>A few posts per account is a snapshot. Pinned posts can be old; use the skip-pinned option to leave them out.</li>
+<li>Comment authors are people. This tutorial does not use them and the sample file has their names removed.</li>
+</ul>
+<p>**Disclosure:** I build and maintain the Instagram Posts Scraper on Apify. It is a paid, pay-per-result actor (see its Pricing tab for the current rate), and the Apify links on this page include my referral code. Drafted with AI assistance. Figures are from real actor rows dated 13 November 2026; the code was checked on 2026-12-09 against those saved rows, not a live run.</p>
+</body></html>

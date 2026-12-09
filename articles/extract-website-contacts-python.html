@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Extract emails and phone numbers from company websites in Python</title><meta name="description" content="Pull the emails, phone numbers and social links a list of company websites publish into Python, split role from named emails, and export to CSV. Real rows, runnable code."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/extract-website-contacts-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Extract emails and phone numbers from company websites in Python"><meta property="og:description" content="Pull the emails, phone numbers and social links a list of company websites publish into Python, split role from named emails, and export to CSV. Real rows, runnable code."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/extract-website-contacts-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Extract emails and phone numbers from company websites in Python", "datePublished": "2026-12-09", "description": "Pull the emails, phone numbers and social links a list of company websites publish into Python, split role from named emails, and export to CSV. Real rows, runnable code.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/extract-website-contacts-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Extract emails and phone numbers from company websites in Python"><meta name="twitter:description" content="Pull the emails, phone numbers and social links a list of company websites publish into Python, split role from named emails, and export to CSV. Real rows, runnable code."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Extract emails and phone numbers from company websites in Python</h1>
+<p>A list of company domains is easy to get. The contact details that go with them are not: they sit on contact, team and footer pages, in different formats, behind links. This guide turns a list of domains into one row per site with emails, phone numbers and social links, and shows how much of a typical list actually yields something.</p>
+<h2>The free route first</h2>
+<p>For a few sites, open the contact page and copy the details. For a few hundred you can write your own crawler with <code>requests</code> and a regular expression for emails; it works, but you then handle redirects, parked and dead domains, obfuscated addresses, phone formatting and politeness limits yourself.</p>
+<p>If you would rather not, the Website Email Extractor &amp; Contact Details Scraper, an Apify actor I maintain, does that crawl and returns one row per site. It reads only what each site publishes: it does not guess addresses and it does not verify that they accept mail.</p>
+<h2>Run it on a list of domains</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run_input = {
+    &quot;domains&quot;: [
+        &quot;atomicindustries.com&quot;,
+        &quot;highpointfinishing.com&quot;,
+        &quot;casesystems.com&quot;,
+        &quot;saginawcontrol.com&quot;,
+        &quot;slowsbarbq.com&quot;,
+        &quot;imperialdesign.com&quot;,
+        &quot;buddyspizza.com&quot;,
+        &quot;greektownchicago.org&quot;,
+        &quot;batchbrewingcompany.com&quot;,
+        &quot;midwestpressandautomation.com&quot;,
+        &quot;abelectricalwires.com&quot;,
+        &quot;adriansteel.com&quot;,
+        &quot;midlandcompounding.com&quot;,
+        &quot;team1plastics.com&quot;,
+        &quot;nutrafoodingredients.com&quot;,
+        &quot;sapatransmission.com&quot;,
+        &quot;prismcontrols.com&quot;,
+        &quot;verticalautonomy.com&quot;,
+        &quot;mimilk.com&quot;,
+        &quot;leroytool.com&quot;,
+        &quot;atlasheadrest.com&quot;,
+        &quot;niowaveinc.com&quot;,
+        &quot;cqtweaponsystems.com&quot;,
+        &quot;govpartsllc.com&quot;,
+        &quot;rwlapine.com&quot;,
+        &quot;ricardo.com&quot;,
+        &quot;forgentpower.com&quot;,
+        &quot;techmetals.com&quot;,
+        &quot;bullenultrasonics.com&quot;,
+        &quot;bullentech.com&quot;
+    ],
+    &quot;maxPagesPerSite&quot;: 5,
+    &quot;includeNamedEmails&quot;: True
+}
+run = client.actor(&quot;transparent_meteorite/website-contact-extractor&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;sites&quot;)
+</code></pre>
+<pre><code class="language-text">30 sites
+</code></pre>
+<p>(apify-client 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.) The domains in this example are small businesses: manufacturers, restaurants and service firms. Each row has <code>domain</code>, <code>status</code>, <code>companyName</code>, <code>emails</code> (a list, each tagged with <code>type</code>, <code>foundOn</code> and <code>pageType</code>), <code>emailCount</code>, <code>primaryEmail</code>, <code>phones</code>, <code>primaryPhone</code>, <code>socials</code>, <code>contactPageUrl</code> and <code>pagesCrawled</code>.</p>
+<h2>How many sites yield anything</h2>
+<p>These are real rows from a saved run on 11 November 2026.</p>
+<table>
+<thead><tr><th>Status</th><th>Sites</th></tr></thead>
+<tbody>
+<tr><td>ok</td><td>28</td></tr>
+<tr><td>unreachable</td><td>1</td></tr>
+<tr><td>http_error</td><td>1</td></tr>
+</tbody>
+</table>
+<pre><code class="language-python">from collections import Counter
+
+print(Counter(r[&quot;status&quot;] for r in rows).most_common())
+ok = [r for r in rows if r[&quot;status&quot;] == &quot;ok&quot;]
+print(len(ok), &quot;of&quot;, len(rows), &quot;sites loaded&quot;)
+print(&quot;with an email:&quot;, sum(1 for r in ok if r[&quot;emailCount&quot;]))
+print(&quot;with a phone: &quot;, sum(1 for r in ok if r[&quot;phoneCount&quot;]))
+print(&quot;with a social link:&quot;, sum(1 for r in ok if r[&quot;socialCount&quot;]))
+</code></pre>
+<pre><code class="language-text">[(&#x27;ok&#x27;, 28), (&#x27;unreachable&#x27;, 1), (&#x27;http_error&#x27;, 1)]
+28 of 30 sites loaded
+with an email: 21
+with a phone:  22
+with a social link: 20
+</code></pre>
+<p>Only sites with status <code>ok</code> count. The other rows are dead or refusing domains, which you should expect in any real list. Of the 28 sites that loaded:</p>
+<table>
+<thead><tr><th>Found</th><th>Sites</th></tr></thead>
+<tbody>
+<tr><td>Email</td><td>21</td></tr>
+<tr><td>Phone</td><td>22</td></tr>
+<tr><td>At least one social link</td><td>20</td></tr>
+<tr><td>facebook</td><td>16</td></tr>
+<tr><td>instagram</td><td>14</td></tr>
+<tr><td>linkedin</td><td>12</td></tr>
+<tr><td>x</td><td>8</td></tr>
+</tbody>
+</table>
+<h2>Role emails and named emails</h2>
+<p>Each email is tagged. A role address like info@ or sales@ belongs to the business. A named address looks like a person (first.last@). The second kind is personal data, so in this tutorial the code masks it before printing and so does the sample file:</p>
+<pre><code class="language-python">def mask(email):
+    user, domain = email.split(&quot;@&quot;, 1)
+    return user[:2] + &quot;***@&quot; + domain
+
+emails = [e for r in ok for e in r[&quot;emails&quot;]]
+by_type = Counter(e[&quot;type&quot;] for e in emails)
+print(dict(by_type))
+for r in ok[:8]:
+    print(f&quot;{r[&#x27;domain&#x27;]:&lt;28}{r[&#x27;emailCount&#x27;]:&gt;3} emails  main: {mask(r[&#x27;primaryEmail&#x27;]) if r[&#x27;primaryEmail&#x27;] else &#x27;-&#x27;}&quot;)
+</code></pre>
+<pre><code class="language-text">{&#x27;named&#x27;: 58, &#x27;role&#x27;: 28}
+atomicindustries.com          0 emails  main: -
+casesystems.com               0 emails  main: -
+saginawcontrol.com            1 emails  main: sc***@saginawcontrol.com
+slowsbarbq.com                4 emails  main: ev***@slowsbarbq.com
+imperialdesign.com            0 emails  main: -
+buddyspizza.com               2 emails  main: bu***@buddyspizza.com
+greektownchicago.org          3 emails  main: co***@greektownchicago.org
+batchbrewingcompany.com       2 emails  main: ev***@batchbrewingcompany.com
+</code></pre>
+<p>Across the 28 loaded sites the extractor found 28 role and 58 named emails. For cold outreach, role addresses are the lower-risk list; named addresses need a legal basis under the privacy rules that apply to you (GDPR, CAN-SPAM and similar). If you only want role emails, set <code>includeNamedEmails</code> to false and the actor leaves the others out.</p>
+<h2>Where the emails were found</h2>
+<pre><code class="language-python">pages = Counter(e[&quot;pageType&quot;] for e in emails)
+for page_type, count in pages.most_common():
+    print(f&quot;{page_type:&lt;10}{count:&gt;4}&quot;)
+</code></pre>
+<pre><code class="language-text">contact     37
+team        20
+home        13
+other        9
+privacy      6
+about        1
+</code></pre>
+<table>
+<thead><tr><th>Page type</th><th>Emails</th></tr></thead>
+<tbody>
+<tr><td>contact</td><td>37</td></tr>
+<tr><td>team</td><td>20</td></tr>
+<tr><td>home</td><td>13</td></tr>
+<tr><td>other</td><td>9</td></tr>
+<tr><td>privacy</td><td>6</td></tr>
+<tr><td>about</td><td>1</td></tr>
+</tbody>
+</table>
+<p>Most addresses come from contact and team pages, which is why <code>maxPagesPerSite</code> matters: with only the home page, you miss them. In this run 26 of the 28 loaded sites had a contact page the crawler could identify (<code>contactPageUrl</code>).</p>
+<h2>Write a CSV</h2>
+<pre><code class="language-python">import csv
+
+with open(&quot;contacts.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.writer(f)
+    w.writerow([&quot;domain&quot;, &quot;status&quot;, &quot;role_emails&quot;, &quot;phone_count&quot;, &quot;linkedin&quot;])
+    for r in ok:
+        roles = [e[&quot;email&quot;] for e in r[&quot;emails&quot;] if e[&quot;type&quot;] == &quot;role&quot;]
+        w.writerow([r[&quot;domain&quot;], r[&quot;status&quot;], &quot; | &quot;.join(roles), r[&quot;phoneCount&quot;], r[&quot;socials&quot;].get(&quot;linkedin&quot;) or &quot;&quot;])
+print(&quot;wrote&quot;, len(ok), &quot;rows&quot;)
+</code></pre>
+<pre><code class="language-text">wrote 28 rows
+</code></pre>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/website-contact-extractor-python">website-contact-extractor-python</a> repo wraps this into one command that writes a CSV and prints a summary:</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/website-contact-extractor-python
+pip install -r requirements.txt
+python website_contacts.py acme.com example.org
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Only contacts that the site publishes. No guessing of addresses and no verification: an address can still bounce.</li>
+<li>Sites that block bots, need JavaScript for everything, or are down return a status other than <code>ok</code> and no contacts.</li>
+<li>Named emails and personal phone numbers are personal data. Mask them in anything you publish and check the rules for the country you send to before you send.</li>
+<li>Phone numbers in the sample file are partly masked.</li>
+</ul>
+<p>**Disclosure:** I build and maintain the Website Email Extractor &amp; Contact Details Scraper on Apify. It is a paid, pay-per-result actor (see its Pricing tab for the current rate), and the Apify links on this page include my referral code. Drafted with AI assistance. Figures are from real actor rows dated 11 November 2026; the code was checked on 2026-12-09 against those saved rows, not a live run.</p>
+</body></html>

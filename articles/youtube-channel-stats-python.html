@@ -1,0 +1,125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Get YouTube channel stats and recent video views in Python</title><meta name="description" content="Pull a YouTube channel&#x27;s subscribers, total views and latest videos into Python, compare each video with the channel&#x27;s median, and export to CSV. Real rows, runnable code."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/youtube-channel-stats-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Get YouTube channel stats and recent video views in Python"><meta property="og:description" content="Pull a YouTube channel&#x27;s subscribers, total views and latest videos into Python, compare each video with the channel&#x27;s median, and export to CSV. Real rows, runnable code."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/youtube-channel-stats-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Get YouTube channel stats and recent video views in Python", "datePublished": "2026-12-09", "description": "Pull a YouTube channel's subscribers, total views and latest videos into Python, compare each video with the channel's median, and export to CSV. Real rows, runnable code.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/youtube-channel-stats-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Get YouTube channel stats and recent video views in Python"><meta name="twitter:description" content="Pull a YouTube channel&#x27;s subscribers, total views and latest videos into Python, compare each video with the channel&#x27;s median, and export to CSV. Real rows, runnable code."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Get YouTube channel stats and recent video views in Python</h1>
+<p>Before you sponsor a channel, benchmark a competitor or add a creator to a list, you want the same few numbers: how many subscribers, how many views a typical video gets, and what the latest uploads did. This guide pulls them into Python for any public channel.</p>
+<h2>The free route first</h2>
+<p>The official YouTube Data API is free within a daily quota and returns channel statistics and video lists. If you are comfortable creating a Google Cloud project and an API key, and your volume fits the quota, use it. It is the better choice for small, steady jobs.</p>
+<p>The YouTube Channel Scraper, an Apify actor I maintain, needs no key setup and returns channel details, the About fields and the video list in one run, one row per channel and one per video. It is the quicker route when you have many channels or want everything in one dataset.</p>
+<h2>Pull a channel and its latest videos</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run_input = {
+    &quot;startUrls&quot;: [
+        {
+            &quot;url&quot;: &quot;https://www.youtube.com/@MrBeast&quot;
+        }
+    ],
+    &quot;maxResults&quot;: 26,
+    &quot;sortVideosBy&quot;: &quot;NEWEST&quot;,
+    &quot;includeAbout&quot;: True,
+    &quot;includeChannelRow&quot;: True
+}
+run = client.actor(&quot;transparent_meteorite/youtube-channel-scraper&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;rows&quot;)
+</code></pre>
+<pre><code class="language-text">27 rows
+</code></pre>
+<p>(apify-client 1.x and 2.x return a dict from <code>call()</code>; 3.x returns a model object. The <code>isinstance</code> line handles both.) The first row has <code>type</code> "channel" with <code>numberOfSubscribers</code>, <code>subscriberCountText</code>, <code>channelTotalViews</code>, <code>channelTotalVideos</code>, <code>channelCountry</code>, <code>channelJoinedDate</code> and <code>channelLinks</code>. The other rows have <code>type</code> "video" with <code>title</code>, <code>url</code>, <code>viewCount</code>, <code>date</code>, <code>duration</code> and <code>durationSeconds</code>. <code>likes</code> and <code>commentsCount</code> stay empty unless you set <code>scrapeVideoDetails</code>.</p>
+<h2>Read the channel row</h2>
+<pre><code class="language-python">channel = next(r for r in rows if r[&quot;type&quot;] == &quot;channel&quot;)
+videos = [r for r in rows if r[&quot;type&quot;] == &quot;video&quot;]
+print(channel[&quot;channelName&quot;], channel[&quot;channelHandle&quot;])
+print(f&quot;{channel[&#x27;numberOfSubscribers&#x27;]:,} subscribers ({channel[&#x27;subscriberCountText&#x27;]})&quot;)
+print(f&quot;{channel[&#x27;channelTotalViews&#x27;]:,} total views, {channel[&#x27;channelTotalVideos&#x27;]:,} videos&quot;)
+print(&quot;country:&quot;, channel[&quot;channelCountry&quot;], &quot; joined:&quot;, channel[&quot;channelJoinedDate&quot;])
+</code></pre>
+<pre><code class="language-text">MrBeast @MrBeast
+523,000,000 subscribers (523M subscribers)
+144,353,642,443 total views, 1,009 videos
+country: United States  joined: Feb 19, 2012
+</code></pre>
+<p>YouTube shows subscriber counts rounded to three significant figures, so <code>numberOfSubscribers</code> is a rounded number and <code>subscriberCountText</code> is the text the page shows. Do not report it as exact.</p>
+<h2>How a typical video compares</h2>
+<p>These are real rows from a saved run on 25 October 2026: 26 newest videos.</p>
+<pre><code class="language-python">from statistics import median
+
+views = [v[&quot;viewCount&quot;] for v in videos]
+typical = median(views)
+print(f&quot;{len(videos)} videos, median views {typical:,.0f} = {100 * typical / channel[&#x27;numberOfSubscribers&#x27;]:.1f}% of subscribers&quot;)
+best = max(videos, key=lambda v: v[&quot;viewCount&quot;])
+print(&quot;most viewed:&quot;, best[&quot;title&quot;][:50], f&quot;{best[&#x27;viewCount&#x27;]:,}&quot;)
+</code></pre>
+<pre><code class="language-text">26 videos, median views 142,500,000 = 27.2% of subscribers
+most viewed: Eat Everything In A Grocery Store, Win $1,000,000 297,000,000
+</code></pre>
+<p>The five most viewed of those videos:</p>
+<table>
+<thead><tr><th>Title</th><th>Views</th><th>Duration</th><th>Date (approx.)</th></tr></thead>
+<tbody>
+<tr><td>Eat Everything In A Grocery Store, Win $1,000,0…</td><td>297,000,000</td><td>57:59</td><td>2026-10-04T05:53:16.173Z</td></tr>
+<tr><td>I Saved 1,000 Animals From Dying</td><td>251,000,000</td><td>17:36</td><td>2025-11-24T10:23:16.181Z</td></tr>
+<tr><td>Survive 30 Days Trapped In The Sky, Win $250,000</td><td>231,000,000</td><td>37:26</td><td>2025-12-24T20:53:16.181Z</td></tr>
+<tr><td>Last To Leave Grocery Store, Wins $250,000</td><td>208,000,000</td><td>42:57</td><td>2026-04-25T14:53:16.178Z</td></tr>
+<tr><td>100 Kids Vs World's Strongest Man!</td><td>202,000,000</td><td>27:21</td><td>2025-10-24T23:53:16.181Z</td></tr>
+</tbody>
+</table>
+<p>Median views per video came to 27.2% of the subscriber count here. That ratio is a useful way to compare channels of different sizes: a channel whose typical video reaches a large share of its subscribers has an audience that shows up.</p>
+<h2>Length against views</h2>
+<pre><code class="language-python">def bucket(video):
+    return &quot;20 min or longer&quot; if video[&quot;durationSeconds&quot;] &gt;= 1200 else &quot;under 20 min&quot;
+
+groups = {}
+for v in videos:
+    groups.setdefault(bucket(v), []).append(v[&quot;viewCount&quot;])
+for name, vs in sorted(groups.items()):
+    print(f&quot;{name:&lt;18}{len(vs):&gt;3} videos  median views {median(vs):&gt;13,.0f}&quot;)
+</code></pre>
+<pre><code class="language-text">20 min or longer   21 videos  median views   143,000,000
+under 20 min        5 videos  median views   112,000,000
+</code></pre>
+<p>With 5 videos under 20 minutes and 21 at 20 minutes or longer, this is a look at one channel's recent uploads, not a rule about video length. Run it across a dozen channels before you act on it.</p>
+<h2>Popular videos and the whole channel</h2>
+<p>Sorting by <code>POPULAR</code> returns the channel's most viewed videos instead of the newest, and <code>oldestPostDate</code> limits how far back to go. Both are inputs, so the actor only returns what you ask for:</p>
+<pre><code class="language-python">popular_input = {
+    &quot;startUrls&quot;: [{&quot;url&quot;: &quot;https://www.youtube.com/@MrBeast&quot;}],
+    &quot;maxResults&quot;: 10,
+    &quot;sortVideosBy&quot;: &quot;POPULAR&quot;,
+    &quot;includeChannelRow&quot;: False,
+}
+run = client.actor(&quot;transparent_meteorite/youtube-channel-scraper&quot;).call(run_input=popular_input)
+print(&quot;input keys:&quot;, sorted(popular_input))
+</code></pre>
+<pre><code class="language-text">input keys: [&#x27;includeChannelRow&#x27;, &#x27;maxResults&#x27;, &#x27;sortVideosBy&#x27;, &#x27;startUrls&#x27;]
+</code></pre>
+<h2>Export the videos to CSV</h2>
+<pre><code class="language-python">import csv
+
+with open(&quot;videos.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.writer(f)
+    w.writerow([&quot;title&quot;, &quot;url&quot;, &quot;viewCount&quot;, &quot;durationSeconds&quot;])
+    for v in videos:
+        w.writerow([v[&quot;title&quot;], v[&quot;url&quot;], v[&quot;viewCount&quot;], v[&quot;durationSeconds&quot;]])
+print(&quot;wrote&quot;, len(videos), &quot;rows&quot;)
+</code></pre>
+<pre><code class="language-text">wrote 26 rows
+</code></pre>
+<h2>A ready-made script</h2>
+<p>The <a href="https://github.com/Mamoo85/youtube-channel-scraper-python">youtube-channel-scraper-python</a> repo wraps this into one command that writes a CSV and prints a summary:</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/youtube-channel-scraper-python
+pip install -r requirements.txt
+python youtube_channels.py @MrBeast
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>Public channel pages only. No analytics that only the owner sees (watch time, revenue, impressions).</li>
+<li>Subscriber counts are rounded by YouTube. Business emails on the About page are not collected.</li>
+<li>On channel tabs the video date is approximate (it is derived from text such as "3 weeks ago"); the <code>dateIsApproximate</code> field says so. Turn on video details for exact dates, likes and comment counts.</li>
+<li>Each video's view count is the number at scrape time and keeps moving.</li>
+<li>One channel is one sample. Do not generalise from a single creator.</li>
+</ul>
+<p>**Disclosure:** I build and maintain the YouTube Channel Scraper on Apify. It is a paid, pay-per-result actor (see its Pricing tab for the current rate), and the Apify links on this page include my referral code. Drafted with AI assistance. Figures are from real actor rows dated 25 October 2026; the code was checked on 2026-12-09 against those saved rows, not a live run.</p>
+</body></html>
