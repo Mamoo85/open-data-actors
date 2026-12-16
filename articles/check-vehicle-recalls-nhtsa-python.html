@@ -1,0 +1,188 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check vehicle recalls by make, model and year with Python</title><meta name="description" content="Look up NHTSA safety recalls for a list of vehicles from Python, sort them by a simple severity score, and save a CSV. Free API route first, then a ready-made script."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/check-vehicle-recalls-nhtsa-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Check vehicle recalls by make, model and year with Python"><meta property="og:description" content="Look up NHTSA safety recalls for a list of vehicles from Python, sort them by a simple severity score, and save a CSV. Free API route first, then a ready-made script."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/check-vehicle-recalls-nhtsa-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Check vehicle recalls by make, model and year with Python", "datePublished": "2026-12-15", "description": "Look up NHTSA safety recalls for a list of vehicles from Python, sort them by a simple severity score, and save a CSV. Free API route first, then a ready-made script.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/check-vehicle-recalls-nhtsa-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Check vehicle recalls by make, model and year with Python"><meta name="twitter:description" content="Look up NHTSA safety recalls for a list of vehicles from Python, sort them by a simple severity score, and save a CSV. Free API route first, then a ready-made script."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Check vehicle recalls by make, model and year with Python</h1>
+<p>If you run a used-car lot, a repair shop, a rental fleet or an insurance book, you eventually need to answer "what recalls exist for these vehicles?" for a list, not for one VIN. NHTSA publishes the data for free. This guide shows the direct route, then a shorter one that returns a flat table.</p>
+<h2>The free route first</h2>
+<p>NHTSA has a public recalls API that needs no key:</p>
+<pre><code>https://api.nhtsa.gov/recalls/recallsByVehicle?make=Honda&amp;model=Accord&amp;modelYear=2019
+</code></pre>
+<p>For a few vehicles, loop over that URL with <code>requests</code> and you are done. Be aware of three things: you must supply the exact model name for every request (so "all 2019 Hondas" means getting the model list first), the report date arrives as day/month/year text, and the response has no ranking, so you read every summary to find the serious ones.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg">NHTSA Vehicle Recalls Lookup actor</a> I maintain wraps that API. It loops the models, converts dates to ISO, adds a 0 to 100 severity score and a link to the NHTSA page, removes duplicates and returns one table.</p>
+<h2>Look up a list of vehicles</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/nhtsa-vehicle-recalls-lookup&quot;).call(run_input={
+    &quot;vehicles&quot;: [&quot;Toyota,Camry,2020&quot;, &quot;Honda,Accord,2019&quot;, &quot;Ford,F-150,2018&quot;],
+    &quot;maxItems&quot;: 100,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;recall rows&quot;)
+</code></pre>
+<p>Each vehicle is a <code>"Make,Model,Year"</code> string. Leave the model out (<code>"Honda,2019"</code>) to cover every model of that make and year. <code>maxItems</code> caps the run, and the run is billed per row, so keep it small while you test. The <code>isinstance</code> line makes the code work with both apify-client 1.x/2.x (a dict) and 3.x (an object).</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+per_vehicle = Counter((r[&quot;modelYear&quot;], r[&quot;make&quot;], r[&quot;model&quot;]) for r in rows)
+for (year, make, model), count in per_vehicle.most_common():
+    print(count, year, make, model)
+
+worst = sorted(rows, key=lambda r: (-r[&quot;severityScore&quot;], r[&quot;reportReceivedDate&quot;]))[:5]
+for r in worst:
+    print(r[&quot;severityScore&quot;], r[&quot;reportReceivedDate&quot;], r[&quot;campaignNumber&quot;], r[&quot;make&quot;], r[&quot;model&quot;], r[&quot;component&quot;].split(&quot;:&quot;)[0])
+    print(&quot;   &quot;, r[&quot;consequence&quot;][:90])
+    print(&quot;   &quot;, r[&quot;recallUrl&quot;])
+</code></pre>
+<p>To show real output I ran the actor's own row-building code against NHTSA's API on 2026-12-15 for the actor's 12 default vehicles. That gave 87 recall rows across 83 campaigns, reported between 2016-09-23 and 2026-08-05. The actor itself was not run for this guide. Recall rows per vehicle:</p>
+<table>
+<thead>
+<tr>
+<th>Vehicle</th>
+<th>Recall rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2019 TESLA MODEL 3</td>
+<td>22</td>
+</tr>
+<tr>
+<td>2018 FORD F-150</td>
+<td>19</td>
+</tr>
+<tr>
+<td>2019 CHEVROLET SILVERADO 1500</td>
+<td>10</td>
+</tr>
+<tr>
+<td>2019 TOYOTA RAV4</td>
+<td>7</td>
+</tr>
+<tr>
+<td>2017 HONDA CIVIC</td>
+<td>6</td>
+</tr>
+<tr>
+<td>2017 JEEP GRAND CHEROKEE</td>
+<td>6</td>
+</tr>
+<tr>
+<td>2019 HONDA ACCORD</td>
+<td>6</td>
+</tr>
+<tr>
+<td>2018 NISSAN ROGUE</td>
+<td>3</td>
+</tr>
+<tr>
+<td>2018 SUBARU OUTBACK</td>
+<td>3</td>
+</tr>
+<tr>
+<td>2020 TOYOTA CAMRY</td>
+<td>3</td>
+</tr>
+<tr>
+<td>2018 KIA SOUL</td>
+<td>1</td>
+</tr>
+<tr>
+<td>2019 HYUNDAI ELANTRA</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>Highest scoring rows:</p>
+<table>
+<thead>
+<tr>
+<th>Score</th>
+<th>Reported</th>
+<th>Campaign</th>
+<th>Vehicle</th>
+<th>Component</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>44</td>
+<td>2018-04-04</td>
+<td>18V213000</td>
+<td>2018 FORD F-150</td>
+<td>Power Train</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2016-09-23</td>
+<td>16V686000</td>
+<td>2017 JEEP GRAND CHEROKEE</td>
+<td>Equipment</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2017-10-23</td>
+<td>17V672000</td>
+<td>2018 FORD F-150</td>
+<td>Engine</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2017-10-23</td>
+<td>17V669000</td>
+<td>2018 FORD F-150</td>
+<td>Power Train</td>
+</tr>
+<tr>
+<td>38</td>
+<td>2017-11-09</td>
+<td>17V706000</td>
+<td>2017 HONDA CIVIC</td>
+<td>Power Train</td>
+</tr>
+</tbody>
+</table>
+<p>Components named most often: Electrical System 13, Fuel System, Gasoline 8, Seat Belts 7, Power Train 6.</p>
+<h2>What the severity score means</h2>
+<p><code>severityScore</code> is a rule of thumb, not an NHTSA rating. It starts at 20, adds 35 for a "do not drive" (park it) notice, 20 for "park outside", and 6 for each kind of serious wording in the consequence text (fire, crash, stall, loss of braking and so on, up to 25), capped at 100. In these 87 rows it runs from 26 to 44. 0 rows carry a park-it or park-outside warning, so those flags are rare and <code>parkWarningsOnly</code> on ordinary vehicles often returns nothing. 14 rows are fixed with an over-the-air update (<code>overTheAirUpdate</code>), useful when you want to tell which recalls the owner can resolve without visiting a dealer.</p>
+<h2>Only the serious ones</h2>
+<pre><code class="language-python">run_input = {
+    &quot;vehicles&quot;: [&quot;Honda,2019&quot;],
+    &quot;minSeverityScore&quot;: 40,
+    &quot;maxItems&quot;: 50,
+}
+run = client.actor(&quot;transparent_meteorite/nhtsa-vehicle-recalls-lookup&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+serious = list(client.dataset(dataset_id).iterate_items())
+print(len(serious), &quot;recalls scoring 40 or more&quot;)
+</code></pre>
+<h2>Save a CSV</h2>
+<pre><code class="language-python">import csv
+
+fields = [&quot;campaignNumber&quot;, &quot;reportReceivedDate&quot;, &quot;make&quot;, &quot;model&quot;, &quot;modelYear&quot;, &quot;component&quot;, &quot;severityScore&quot;, &quot;parkIt&quot;, &quot;parkOutside&quot;, &quot;overTheAirUpdate&quot;, &quot;consequence&quot;, &quot;remedy&quot;, &quot;recallUrl&quot;]
+with open(&quot;recalls.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.DictWriter(f, fieldnames=fields)
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: r[k] for k in fields})
+print(&quot;wrote recalls.csv&quot;, len(rows), &quot;rows&quot;)
+</code></pre>
+<h2>A ready-made script</h2>
+<p>The same steps with command-line options, a printed summary and a CSV export are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/nhtsa-recalls-python">nhtsa-recalls-python</a>.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/nhtsa-recalls-python
+cd nhtsa-recalls-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python vehicle_recalls.py &quot;Toyota,Camry,2020&quot; &quot;Honda,Accord,2019&quot;
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>This is recall data by vehicle model, not by VIN. A recall applies to one car only if it is in the affected range and the repair is still open, so use NHTSA's VIN lookup before telling a customer that a specific car is affected.</li>
+<li>One campaign often covers several models, so the same campaign number can appear on more than one row (4 duplicates by campaign number in these 87 rows).</li>
+<li>A vehicle with no recalls returns no rows, not a row saying so.</li>
+<li>Use the make and model spelling NHTSA uses, for example <code>Chevrolet,Silverado 1500,2019</code>.</li>
+<li>The sample figures are a snapshot from 2026-12-15 and change as NHTSA adds recalls.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg">NHTSA Vehicle Recalls Lookup actor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from the actor's own row builder run against NHTSA's free API on 2026-12-15, not from an Apify run, and the code on this page was checked on that date against those saved rows.</em></p>
+</body></html>

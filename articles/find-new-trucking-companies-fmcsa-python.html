@@ -1,0 +1,165 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find new trucking companies from FMCSA data with Python</title><meta name="description" content="Pull newly registered US motor carriers (new USDOT numbers) from the FMCSA census into Python, filter by state and fleet size, and keep a daily list that never repeats a carrier."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-new-trucking-companies-fmcsa-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find new trucking companies from FMCSA data with Python"><meta property="og:description" content="Pull newly registered US motor carriers (new USDOT numbers) from the FMCSA census into Python, filter by state and fleet size, and keep a daily list that never repeats a carrier."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-new-trucking-companies-fmcsa-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find new trucking companies from FMCSA data with Python", "datePublished": "2026-12-15", "description": "Pull newly registered US motor carriers (new USDOT numbers) from the FMCSA census into Python, filter by state and fleet size, and keep a daily list that never repeats a carrier.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-new-trucking-companies-fmcsa-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find new trucking companies from FMCSA data with Python"><meta name="twitter:description" content="Pull newly registered US motor carriers (new USDOT numbers) from the FMCSA census into Python, filter by state and fleet size, and keep a daily list that never repeats a carrier."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find new trucking companies from FMCSA data with Python</h1>
+<p>Every US company that hauls freight across state lines for pay has to register with the FMCSA and get a USDOT number. New registrations are public. Insurance agents, factoring companies, ELD vendors and compliance services all want the list in the first weeks, before the carrier has picked its providers. This guide gets that list into Python, filtered and de-duplicated.</p>
+<h2>The free route first</h2>
+<p>The source is the FMCSA Company Census File on <a href="https://data.transportation.gov/">data.transportation.gov</a> (a Socrata dataset, id <code>az4n-8mr2</code>). It has an <code>add_date</code> column, so a query like <code>$where=add_date&gt;'20261201'&amp;$order=add_date DESC</code> returns the newest registrations without an account. If you only need a handful of columns and are happy with the raw census field names, use it directly.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/fmcsa-new-carrier-leads?fpr=rnmakg">FMCSA New Carrier Leads actor</a> I maintain does the same census query and adds readable column names, an operation-type and fleet-size filter, the operating-authority status where FMCSA has it, a simple lead score, and a "never return the same carrier twice" mode for daily schedules.</p>
+<h2>Pull the last 7 days</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/fmcsa-new-carrier-leads&quot;).call(run_input={
+    &quot;mode&quot;: &quot;newCarriers&quot;,
+    &quot;states&quot;: [&quot;TX&quot;, &quot;OK&quot;, &quot;LA&quot;],
+    &quot;daysBack&quot;: 7,
+    &quot;maxResults&quot;: 50,
+    &quot;requireEmail&quot;: True,
+    &quot;onlyNewSinceLastRun&quot;: False,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+rows = list(client.dataset(dataset_id).iterate_items())
+print(len(rows), &quot;carriers&quot;)
+</code></pre>
+<p>The <code>isinstance</code> line works with both apify-client 1.x/2.x (which return a dict) and 3.x (which returns an object). <code>maxResults</code> caps the run, and the run is billed per carrier, so keep it small while testing. <code>onlyNewSinceLastRun</code> is switched off here because the actor's default is on, which would hide carriers you already pulled once.</p>
+<p>Each row has dozens of fields. The ones used below are <code>legal_name</code>, <code>dba_name</code>, <code>usdot</code>, <code>state</code>, <code>city</code>, <code>phone</code>, <code>email</code>, <code>power_units</code>, <code>total_drivers</code>, <code>fleet_size_class</code>, <code>operation_type</code>, <code>authority_status</code>, <code>registered_date_iso</code>, <code>lead_score</code> and <code>safer_url</code>.</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+print(Counter(r[&quot;state&quot;] for r in rows).most_common(5))
+print(Counter(r[&quot;fleet_size_class&quot;] or &quot;unknown&quot; for r in rows))
+print(Counter(r[&quot;authority_status&quot;] or &quot;none filed&quot; for r in rows))
+
+newest = sorted(rows, key=lambda r: (r[&quot;registered_date_iso&quot;], r[&quot;lead_score&quot;] or 0), reverse=True)[:5]
+for r in newest:
+    print(r[&quot;registered_date_iso&quot;], r[&quot;lead_score&quot;], r[&quot;state&quot;], r[&quot;power_units&quot;], r[&quot;legal_name&quot;])
+</code></pre>
+<p>The actor publishes a free sample of real rows (up to 50, refreshed weekly). The copy used for this guide has 50 carriers registered between 2026-11-28 and 2026-12-01. Counts from it:</p>
+<ul>
+<li>By state: TX 19, OK 7, LA 4, FL 3, GA 3.</li>
+<li>By fleet size class: 1-5 units: 33; 6-20 units: 13; 21-100 units: 2; 101-500 units: 1; unknown: 1.</li>
+<li>Operation type: 35 interstate and 15 intrastate.</li>
+<li>Operating authority: 35 rows show <code>Pending</code> and 15 show none. 14 of the 15 without a status are intrastate carriers, which generally do not need federal operating authority.</li>
+<li>Hazmat: 6 of 50.</li>
+<li>Contact fields: 50 of 50 have a phone and 50 have an email, because the run asked for <code>requireEmail</code>.</li>
+</ul>
+<p>The five most recent rows, with the contact columns left out:</p>
+<table>
+<thead>
+<tr>
+<th>Registered</th>
+<th>State</th>
+<th>Power units</th>
+<th>Operation</th>
+<th>Authority</th>
+<th>Score</th>
+<th>Company</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-01</td>
+<td>LA</td>
+<td>3</td>
+<td>Interstate</td>
+<td>Pending</td>
+<td>90</td>
+<td>WILLIES TRUCKING LLC</td>
+</tr>
+<tr>
+<td>2026-12-01</td>
+<td>TX</td>
+<td>2</td>
+<td>Interstate</td>
+<td>Pending</td>
+<td>90</td>
+<td>ATLAS FREIGHT SOLUTIONS LLC</td>
+</tr>
+<tr>
+<td>2026-12-01</td>
+<td>TX</td>
+<td>2</td>
+<td>Interstate</td>
+<td>Pending</td>
+<td>90</td>
+<td>ATLAS FREIGHT SOLUTIONS LLC</td>
+</tr>
+<tr>
+<td>2026-12-01</td>
+<td>LA</td>
+<td>3</td>
+<td>Interstate</td>
+<td>Pending</td>
+<td>90</td>
+<td>WILLIES TRUCKING LLC</td>
+</tr>
+<tr>
+<td>2026-12-01</td>
+<td>TX</td>
+<td>1</td>
+<td>Intrastate</td>
+<td>none filed</td>
+<td>85</td>
+<td>ALPHA VERTEX SOLUTIONS LLC</td>
+</tr>
+</tbody>
+</table>
+<h2>Who is a one-truck owner-operator</h2>
+<pre><code class="language-python">solo = [r for r in rows if (r[&quot;power_units&quot;] or 0) &lt;= 1]
+print(len(solo), &quot;of&quot;, len(rows), &quot;have at most one power unit&quot;)
+fleets = [r for r in rows if (r[&quot;power_units&quot;] or 0) &gt;= 3]
+print(len(fleets), &quot;have three or more&quot;)
+</code></pre>
+<p>In the sample, 34 of 50 carriers report at most one power unit, so most of a new-carrier list is owner-operators. Fleets of three or more are the minority (6 here), which matters if you sell something that only makes sense for a fleet. The <code>power_units</code> and <code>total_drivers</code> numbers are what the carrier filed, not a checked fleet size.</p>
+<h2>Narrow the list</h2>
+<pre><code class="language-python">run_input = {
+    &quot;mode&quot;: &quot;newCarriers&quot;,
+    &quot;states&quot;: [&quot;TX&quot;],
+    &quot;daysBack&quot;: 3,
+    &quot;carrierOperation&quot;: &quot;interstate&quot;,
+    &quot;forHireOnly&quot;: True,
+    &quot;minPowerUnits&quot;: 2,
+    &quot;requirePhone&quot;: True,
+    &quot;requireEmail&quot;: True,
+    &quot;maxResults&quot;: 25,
+    &quot;onlyNewSinceLastRun&quot;: False,
+}
+run = client.actor(&quot;transparent_meteorite/fmcsa-new-carrier-leads&quot;).call(run_input=run_input)
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+subset = list(client.dataset(dataset_id).iterate_items())
+print(len(subset), &quot;carriers after filters&quot;)
+</code></pre>
+<p><code>forHireOnly</code> drops private fleets that only move their own goods, such as contractors and landscapers. <code>carrierOperation</code> takes <code>any</code>, <code>interstate</code> or <code>intrastate</code>.</p>
+<h2>Save a call list</h2>
+<pre><code class="language-python">import csv
+
+fields = [&quot;registered_date_iso&quot;, &quot;legal_name&quot;, &quot;usdot&quot;, &quot;state&quot;, &quot;city&quot;, &quot;phone&quot;, &quot;email&quot;, &quot;power_units&quot;, &quot;operation_type&quot;, &quot;authority_status&quot;, &quot;safer_url&quot;]
+with open(&quot;new_carriers.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.DictWriter(f, fieldnames=fields)
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: r[k] for k in fields})
+print(&quot;wrote new_carriers.csv&quot;, len(rows), &quot;rows&quot;)
+</code></pre>
+<p><code>safer_url</code> opens the carrier's public FMCSA SAFER snapshot, which is the quickest way to check a name before you call.</p>
+<h2>Run it daily without repeats</h2>
+<p>For a daily schedule, set <code>"daysBack": 2</code>, leave <code>onlyNewSinceLastRun</code> on and run it from one saved task or schedule, so each run only returns carriers that earlier runs did not. Then send the dataset to a sheet, your CRM or email with an Apify integration. A carrier is only billed the first time it is returned.</p>
+<h2>A ready-made script</h2>
+<p>The same steps with command-line flags and a CSV export are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/fmcsa-new-trucking-companies-python">fmcsa-new-trucking-companies-python</a>.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/fmcsa-new-trucking-companies-python
+cd fmcsa-new-trucking-companies-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python new_carriers.py --states TX --days 7
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>The census only knows what the carrier filed. A new carrier's phone and email are often a personal mobile and a free mail address, and some are wrong or stale.</li>
+<li>Operating authority starts as <code>Pending</code> for new interstate carriers (34 of 35 interstate rows in the sample) and can still be rejected, so a new USDOT number is not proof the company will be hauling next month.</li>
+<li>Fleet size is self-reported on the registration form.</li>
+<li>The free sample here is a few days old by the time you read this. Run your own query for live data.</li>
+<li>Use the contact details responsibly. Calling, texting or emailing a business owner brings TCPA, CAN-SPAM and state rules into play, so honour opt-outs, and do not present a list like this as a verified database.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/fmcsa-new-carrier-leads?fpr=rnmakg">FMCSA New Carrier Leads actor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from the actor's public sample of real rows (registered 2026-11-28 to 2026-12-01); the code on this page was checked on 2026-12-15 against those saved rows, not against a new live run.</em></p>
+</body></html>

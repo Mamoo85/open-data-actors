@@ -1,0 +1,125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Find local businesses without a website with Python</title><meta name="description" content="Search Google Maps for a trade in a city and keep the businesses with no website, a dead site or an outdated one, ranked by opportunity score. Free manual route first, then Python."><link rel="canonical" href="https://mamoo85.github.io/open-data-actors/articles/find-businesses-without-websites-python.html"><meta property="og:type" content="article"><meta property="og:title" content="Find local businesses without a website with Python"><meta property="og:description" content="Search Google Maps for a trade in a city and keep the businesses with no website, a dead site or an outdated one, ranked by opportunity score. Free manual route first, then Python."><meta property="og:url" content="https://mamoo85.github.io/open-data-actors/articles/find-businesses-without-websites-python.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Find local businesses without a website with Python", "datePublished": "2026-12-15", "description": "Search Google Maps for a trade in a city and keep the businesses with no website, a dead site or an outdated one, ranked by opportunity score. Free manual route first, then Python.", "mainEntityOfPage": "https://mamoo85.github.io/open-data-actors/articles/find-businesses-without-websites-python.html"}</script><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1a1a;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}a{color:#1a56db}nav{font-size:14px;margin-bottom:16px}li{margin:4px 0}pre{background:#f4f5f7;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.45}code{font:13px/1.45 ui-monospace,Consolas,monospace}p code,li code{background:#f4f5f7;padding:1px 4px;border-radius:3px}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}a{color:#8ab4ff}pre,p code,li code{background:#1e1f22}}</style><meta property="og:site_name" content="Open Data Actors"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Find local businesses without a website with Python"><meta name="twitter:description" content="Search Google Maps for a trade in a city and keep the businesses with no website, a dead site or an outdated one, ranked by opportunity score. Free manual route first, then Python."></head><body>
+<nav><a href="../index.html">All actors</a> | <a href="index.html">Articles</a> | <a href="../digest/">Digest</a> | <a href="../quality/">Data quality</a></nav>
+<h1>Find local businesses without a website with Python</h1>
+<p>If you build websites for small businesses, the best prospects are the ones that visibly need one: a plumber with 90 reviews and no site, a salon whose "website" is a Facebook page, a roofer whose domain no longer loads. This guide shows how to build that list for a city in a few lines of Python.</p>
+<h2>The free route first</h2>
+<p>Do it by hand: search Google Maps for "plumber Detroit", open each result, and note which have no website link. Then open each website and check whether it loads, whether the padlock is valid and whether it works on a phone. That is fine for ten businesses and slow past thirty.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/website-redesign-leads?fpr=rnmakg">Website Redesign Leads actor</a> I maintain does the same checks for up to 120 map results per search and gives each business a 0 to 100 opportunity score with the reasons written out.</p>
+<h2>Run a search</h2>
+<pre><code class="language-python">import os
+from apify_client import ApifyClient
+
+client = ApifyClient(os.environ[&quot;APIFY_TOKEN&quot;])
+run = client.actor(&quot;transparent_meteorite/website-redesign-leads&quot;).call(run_input={
+    &quot;searchTerms&quot;: [&quot;plumber&quot;, &quot;roofer&quot;, &quot;hair salon&quot;],
+    &quot;locations&quot;: [&quot;Detroit, MI&quot;],
+    &quot;maxPlacesPerSearch&quot;: 40,
+    &quot;minScore&quot;: 40,
+    &quot;maxItems&quot;: 50,
+})
+dataset_id = run[&quot;defaultDatasetId&quot;] if isinstance(run, dict) else run.default_dataset_id
+leads = list(client.dataset(dataset_id).iterate_items())
+print(len(leads), &quot;leads&quot;)
+</code></pre>
+<p><code>maxPlacesPerSearch</code> is how many map results are checked per search term. Only businesses scoring at or above <code>minScore</code> come back, and you are charged per returned lead, so <code>maxItems</code> is your spending cap while testing. The <code>isinstance</code> line works with apify-client 1.x/2.x (dict) and 3.x (object).</p>
+<h2>Read the results</h2>
+<pre><code class="language-python">from collections import Counter
+
+print(Counter(r[&quot;websiteStatus&quot;] for r in leads))
+print(Counter(r[&quot;searchString&quot;] for r in leads))
+
+for r in sorted(leads, key=lambda r: r[&quot;opportunityScore&quot;], reverse=True)[:5]:
+    print(r[&quot;opportunityScore&quot;], r[&quot;name&quot;], &quot;|&quot;, r[&quot;category&quot;], &quot;|&quot;, r[&quot;reviewsCount&quot;], &quot;reviews&quot;)
+    for reason in r[&quot;reasons&quot;][:2]:
+        print(&quot;   -&quot;, reason)
+</code></pre>
+<p>The figures below come from running the actor's own source code on my machine on 2026-12-15 with exactly the input above (plumber, roofer and hair salon in Detroit, 40 results each, minimum score 40). The Apify actor itself was not run for this guide. It checked 118 businesses and returned 47 leads (hair salon 21, plumber 13, roofer 13). Website status of the leads:</p>
+<table>
+<thead>
+<tr>
+<th>Website status</th>
+<th>Leads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No website listed</td>
+<td>32</td>
+</tr>
+<tr>
+<td>Site does not load</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Link is only a social or booking page</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Site loads</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Domain parked</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>So most leads are businesses with no website at all (these score 90 to 95), and the next group is sites that do not load. Of the 47 leads, 27 have 20 or more Google reviews (median 30), which suggests the businesses are active, not abandoned listings. The two rows where the site loads are the interesting ones, because the reasons show what an audit looks like:</p>
+<table>
+<thead>
+<tr>
+<th>Score</th>
+<th>Tier</th>
+<th>Reasons</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>76</td>
+<td>hot</td>
+<td>Security certificate problem (name mismatch): visitors get a browser warning; Not mobile-friendly (no mobile viewport tag); No contact form, booking link or email on the homepage</td>
+</tr>
+<tr>
+<td>53</td>
+<td>warm</td>
+<td>Security certificate problem (expired): visitors get a browser warning; Copyright year 2020 (6 years old): site looks unmaintained; Missing meta description (weak Google snippet)</td>
+</tr>
+</tbody>
+</table>
+<h2>Narrow it down</h2>
+<pre><code class="language-python">with_site = [r for r in leads if r[&quot;websiteStatus&quot;] != &quot;none&quot;]
+print(len(with_site), &quot;have some kind of website&quot;)
+
+no_site_busy = [r for r in leads if r[&quot;websiteStatus&quot;] == &quot;none&quot; and (r[&quot;reviewsCount&quot;] or 0) &gt;= 20]
+print(len(no_site_busy), &quot;have no website and 20+ reviews&quot;)
+</code></pre>
+<p>To get only businesses that already have a site (a redesign pitch rather than a first-site pitch) set <code>"includeNoWebsite": False</code> in the input.</p>
+<h2>Save a CSV</h2>
+<pre><code class="language-python">import csv
+
+fields = [&quot;name&quot;, &quot;opportunityScore&quot;, &quot;websiteStatus&quot;, &quot;category&quot;, &quot;phone&quot;, &quot;website&quot;, &quot;reviewsCount&quot;, &quot;rating&quot;, &quot;mapsUrl&quot;]
+with open(&quot;web_leads.csv&quot;, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+    w = csv.DictWriter(f, fieldnames=fields)
+    w.writeheader()
+    for r in leads:
+        w.writerow({k: r[k] for k in fields})
+print(&quot;wrote web_leads.csv&quot;, len(leads), &quot;rows&quot;)
+</code></pre>
+<p>For a weekly schedule set <code>"onlyNew": True</code> so each run returns, and charges for, only businesses that earlier runs did not.</p>
+<h2>A ready-made script</h2>
+<p>The same steps with command-line flags and a CSV export are in a small MIT-licensed repo: <a href="https://github.com/Mamoo85/web-design-leads-python">web-design-leads-python</a>.</p>
+<pre><code class="language-bash">git clone https://github.com/Mamoo85/web-design-leads-python
+cd web-design-leads-python
+pip install -r requirements.txt
+export APIFY_TOKEN=your_token
+python web_leads.py plumber roofer --location &quot;Detroit, MI&quot; --max-places 40
+</code></pre>
+<h2>Limits</h2>
+<ul>
+<li>The score is a rule of thumb for how much a business might need a new site, not a quality rating. Check the listing before you pitch; some businesses with no website have closed or do not want one.</li>
+<li>Only leads at or above <code>minScore</code> are returned and charged. Weak-but-working sites score lower, so they are a small share of results.</li>
+<li>Phone numbers are the ones on the business's Google listing, and many are mobile. Calling, texting or emailing a business you have no relationship with brings TCPA, CAN-SPAM and state rules into play.</li>
+<li>Google Maps results shift by day and by where the search runs from, so two runs will not match exactly.</li>
+</ul>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/website-redesign-leads?fpr=rnmakg">Website Redesign Leads actor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from the actor's own source code run locally on 2026-12-15, not from an Apify run, and the code on this page was checked on that date against those saved rows.</em></p>
+</body></html>
