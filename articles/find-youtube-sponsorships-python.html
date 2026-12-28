@@ -4,7 +4,7 @@
 <p>Which YouTubers does a competitor pay, and with what promo codes? This guide answers that from Python for any brand, and shows how to flip it around to list every sponsor of a channel or a niche.</p>
 <h2>The free route first</h2>
 <p>The <a href="https://developers.google.com/youtube/v3">YouTube Data API</a> is free within a daily quota and gives you video titles and descriptions. It does not have a "sponsor" field, so you would search, download descriptions and write your own rules for "sponsored by", vanity links, promo codes and sponsor chapters. For a few channels, reading descriptions by hand is fine.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg">YouTube Sponsorship Tracker</a> actor I maintain reads public YouTube pages (no API key), applies fixed detection rules, and returns the evidence with each row so you can check it.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg" rel="sponsored noopener">YouTube Sponsorship Tracker</a> actor I maintain reads public YouTube pages (no API key), applies fixed detection rules, and returns the evidence with each row so you can check it.</p>
 <h2>Search a brand</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -156,5 +156,5 @@ python sponsorships.py --brand NordVPN
 <li>Brand search finds videos YouTube's search surfaces for that brand, not every sponsorship that exists. Old videos can rank high; use <code>--published-after</code> for recent deals.</li>
 <li>Subscriber and view counts are as shown on YouTube when the row was collected.</li>
 </ul>
-<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg">YouTube Sponsorship Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-16; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/youtube-sponsorship-tracker?fpr=rnmakg" rel="sponsored noopener">YouTube Sponsorship Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-16; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

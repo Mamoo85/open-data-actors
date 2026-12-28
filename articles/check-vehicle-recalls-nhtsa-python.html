@@ -7,7 +7,7 @@
 <pre><code>https://api.nhtsa.gov/recalls/recallsByVehicle?make=Honda&amp;model=Accord&amp;modelYear=2019
 </code></pre>
 <p>For a few vehicles, loop over that URL with <code>requests</code> and you are done. Be aware of three things: you must supply the exact model name for every request (so "all 2019 Hondas" means getting the model list first), the report date arrives as day/month/year text, and the response has no ranking, so you read every summary to find the serious ones.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg">NHTSA Vehicle Recalls Lookup actor</a> I maintain wraps that API. It loops the models, converts dates to ISO, adds a 0 to 100 severity score and a link to the NHTSA page, removes duplicates and returns one table.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg" rel="sponsored noopener">NHTSA Vehicle Recalls Lookup actor</a> I maintain wraps that API. It loops the models, converts dates to ISO, adds a 0 to 100 severity score and a link to the NHTSA page, removes duplicates and returns one table.</p>
 <h2>Look up a list of vehicles</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -184,5 +184,5 @@ python vehicle_recalls.py &quot;Toyota,Camry,2020&quot; &quot;Honda,Accord,2019&
 <li>Use the make and model spelling NHTSA uses, for example <code>Chevrolet,Silverado 1500,2019</code>.</li>
 <li>The sample figures are a snapshot from 2026-12-15 and change as NHTSA adds recalls.</li>
 </ul>
-<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg">NHTSA Vehicle Recalls Lookup actor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from the actor's own row builder run against NHTSA's free API on 2026-12-15, not from an Apify run, and the code on this page was checked on that date against those saved rows.</em></p>
-</body></html>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/nhtsa-vehicle-recalls-lookup?fpr=rnmakg" rel="sponsored noopener">NHTSA Vehicle Recalls Lookup actor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from the actor's own row builder run against NHTSA's free API on 2026-12-15, not from an Apify run, and the code on this page was checked on that date against those saved rows.</em></p>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

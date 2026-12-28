@@ -4,7 +4,7 @@
 <p>Knowing what a competitor or an upstream dependency shipped this week usually means opening a dozen release pages. This guide pulls the latest release notes for a list of products into one table from Python, then turns it into a weekly monitor that returns only new entries.</p>
 <h2>The free route first</h2>
 <p>For GitHub projects you do not need anything paid. Every public repo has a releases feed at <code>https://github.com/OWNER/REPO/releases.atom</code>, and <code>feedparser</code> reads it in a few lines. The GitHub REST API also lists releases (60 unauthenticated requests an hour). If your list is a handful of GitHub repos, start there.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg">Changelog Monitor</a> actor I maintain is for mixed lists: GitHub repos, RSS or Atom changelog feeds and plain HTML changelog pages in the same call, flattened to the same columns, with "already seen" memory kept for you.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg" rel="sponsored noopener">Changelog Monitor</a> actor I maintain is for mixed lists: GitHub repos, RSS or Atom changelog feeds and plain HTML changelog pages in the same call, flattened to the same columns, with "already seen" memory kept for you.</p>
 <h2>Fetch the latest releases</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -157,5 +157,5 @@ python changelog_monitor.py --source vercel/next.js facebook/react microsoft/vsc
 <li>Busy repos publish many pre-releases. In the 60-row sample run, 15 entries were pre-releases or canaries; use <code>--no-prereleases</code> if you only want stable versions.</li>
 <li>Monitor memory is kept per product in your Apify account, so run the monitor from the same account each time.</li>
 </ul>
-<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg">Changelog Monitor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/changelog-monitor?fpr=rnmakg" rel="sponsored noopener">Changelog Monitor</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

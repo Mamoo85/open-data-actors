@@ -4,7 +4,7 @@
 <p>Grants.gov lists thousands of open federal funding opportunities. This guide searches it by keyword from Python, returns one flat table with deadlines and award sizes, and shows how to keep a running list of new opportunities.</p>
 <h2>The free route first</h2>
 <p><a href="https://www.grants.gov/search-grants">Grants.gov</a> search is free and has saved searches with email alerts. For one keyword and an inbox alert, use that.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg">Federal Grants and Contracts</a> actor I maintain returns the results as data: several keywords merged and de-duplicated, detail fields (award ceiling and floor, number of awards, eligible applicants) filled in, a days-until-close column, and a schedule that feeds a sheet or CRM.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg" rel="sponsored noopener">Federal Grants and Contracts</a> actor I maintain returns the results as data: several keywords merged and de-duplicated, detail fields (award ceiling and floor, number of awards, eligible applicants) filled in, a days-until-close column, and a schedule that feeds a sheet or CRM.</p>
 <h2>Search by keyword</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -133,5 +133,5 @@ python grant_opportunities.py --keyword cybersecurity
 <li>Award ceiling and floor are what the notice lists; many notices leave them blank (32 of the 60 sample rows had no ceiling).</li>
 <li>Always confirm the deadline and eligibility on the Grants.gov page before you apply.</li>
 </ul>
-<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg">Federal Grants and Contracts</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-10; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/federal-grants-contracts?fpr=rnmakg" rel="sponsored noopener">Federal Grants and Contracts</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-10; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

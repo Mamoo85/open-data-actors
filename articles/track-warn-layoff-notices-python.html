@@ -112,7 +112,7 @@ for r in rows[:5]:
 <p><strong>The lesson: always check freshness.</strong> The Texas dataset had not been updated for five months, so any alert built on it would have stayed silent. Socrata exposes <code>rowsUpdatedAt</code> in the dataset metadata. Log it on every run and alert when it gets old.</p>
 <p>Option A is the right call if you need one state that publishes clean data. It gets harder from the second state on: California posts an Excel report, Washington has a search form, Pennsylvania lists notices by month, and each uses its own columns, date formats and company spellings.</p>
 <h2>Option B: 11 states, one schema</h2>
-<p>The <a href="https://apify.com/transparent_meteorite/warn-layoff-alerts?fpr=rnmakg">WARN Layoff Notices Scraper</a> reads the California, Texas, Washington, Oregon, Maryland, Virginia, North Carolina, Michigan, Illinois, Pennsylvania and Wisconsin sources and returns one normalized row per notice. You call it with the official <code>apify-client</code> package:</p>
+<p>The <a href="https://apify.com/transparent_meteorite/warn-layoff-alerts?fpr=rnmakg" rel="sponsored noopener">WARN Layoff Notices Scraper</a> reads the California, Texas, Washington, Oregon, Maryland, Virginia, North Carolina, Michigan, Illinois, Pennsylvania and Wisconsin sources and returns one normalized row per notice. You call it with the official <code>apify-client</code> package:</p>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
 
@@ -163,4 +163,4 @@ python warn_alerts.py --states CA WA VA MI --days 7 --min-workers 50 --new-only 
 </ul>
 <hr />
 <p><em>Disclosure: I build and maintain the WARN Layoff Notices Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The code was run and the figures were computed on 2 December 2026.</em></p>
-</body></html>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

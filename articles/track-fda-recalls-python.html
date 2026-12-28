@@ -4,7 +4,7 @@
 <p>FDA recalls for drugs, medical devices and food are published as weekly enforcement reports. This guide pulls them into one table from Python, sorts them by severity and sets up a weekly watch.</p>
 <h2>The free route first</h2>
 <p>The data is public and free. <a href="https://open.fda.gov/apis/">openFDA</a> has an enforcement endpoint for each of drugs, devices and food, and it works without a key for light use. If you are happy writing three queries and its date syntax, call it directly.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg">FDA Recalls and Enforcement Reports Tracker</a> I maintain merges the three endpoints into one set of columns, adds a 0 to 100 severity score and a record link, and runs on a schedule without a server.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg" rel="sponsored noopener">FDA Recalls and Enforcement Reports Tracker</a> I maintain merges the three endpoints into one set of columns, adds a 0 to 100 severity score and a record link, and runs on a schedule without a server.</p>
 <h2>Pull the last 30 days</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -166,5 +166,5 @@ python fda_recalls.py --days 30
 <li>Class is the FDA's health-hazard classification. A few rows can show "Not Yet Classified".</li>
 <li>The severity score is for sorting, not for medical or legal decisions.</li>
 </ul>
-<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg">FDA Recalls and Enforcement Reports Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p><em>Disclosure: I build and maintain the <a href="https://apify.com/transparent_meteorite/fda-recalls-enforcement-reports?fpr=rnmakg" rel="sponsored noopener">FDA Recalls and Enforcement Reports Tracker</a> on Apify. It is a paid, pay-per-result actor (check the Pricing tab for the current rate), and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 2026-11-11; the code on this page was checked on 2026-12-07 against those saved rows, not against a new live run.</em></p>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

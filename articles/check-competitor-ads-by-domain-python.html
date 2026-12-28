@@ -9,7 +9,7 @@
 <li><a href="https://www.facebook.com/ads/library/">Meta Ad Library</a>: search by Page name, filter to active ads and a country.</li>
 </ul>
 <p>Neither offers an export or an API for ordinary commercial ads (Meta's Ad Library API covers political and issue ads, and ads delivered in the EU). The Meta side is searched by Page name, not by domain, so you have to work out which Page belongs to which company. That is fine for a handful of competitors and slow for a list of 50.</p>
-<p>For lists, the <a href="https://apify.com/transparent_meteorite/ad-footprint-by-domain?fpr=rnmakg">Competitor Ads Checker by Domain</a>, an Apify actor I maintain, does both lookups per domain, matches Meta Pages by the domain their ads link to, and adds a 0 to 100 footprint score.</p>
+<p>For lists, the <a href="https://apify.com/transparent_meteorite/ad-footprint-by-domain?fpr=rnmakg" rel="sponsored noopener">Competitor Ads Checker by Domain</a>, an Apify actor I maintain, does both lookups per domain, matches Meta Pages by the domain their ads link to, and adds a 0 to 100 footprint score.</p>
 <h2>Check a list of domains</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -115,4 +115,4 @@ python check_ads.py --file domains.txt --monitor weekly-competitors
 </ul>
 <hr />
 <p><em>Disclosure: I build and maintain the Competitor Ads Checker by Domain on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 13 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

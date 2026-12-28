@@ -5,7 +5,7 @@
 <h2>The free route first</h2>
 <p>For a few searches, use the Amazon website. The "bought in past month" line is right there under the product title on many results. Write down what you see and you are done.</p>
 <p>Amazon's developer APIs are built for affiliate links and seller operations and need an approved account. The "bought in past month" line is a label on the website, not a field you can request. A homemade <code>requests</code> script works until Amazon starts answering with captchas, which happens quickly on repeated searches.</p>
-<p>For many keywords, several countries, or prices for a specific delivery area, the <a href="https://apify.com/transparent_meteorite/amazon-product-search?fpr=rnmakg">Amazon Product Sales Signals</a> actor, which I maintain on Apify, reads the search pages the way a logged-out shopper sees them and returns one row per product.</p>
+<p>For many keywords, several countries, or prices for a specific delivery area, the <a href="https://apify.com/transparent_meteorite/amazon-product-search?fpr=rnmakg" rel="sponsored noopener">Amazon Product Sales Signals</a> actor, which I maintain on Apify, reads the search pages the way a logged-out shopper sees them and returns one row per product.</p>
 <h2>Search a keyword</h2>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
@@ -127,4 +127,4 @@ python search_products.py &quot;wireless mouse&quot; --zip 10001 --max 60 --page
 </ul>
 <hr />
 <p><em>Disclosure: I build and maintain the Amazon Product Sales Signals actor on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 9 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

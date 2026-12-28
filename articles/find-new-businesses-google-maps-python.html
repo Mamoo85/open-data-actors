@@ -6,7 +6,7 @@
 <p>There are two free sources, and they answer slightly different questions.</p>
 <p><strong>State and county records.</strong> In the US, new businesses usually register with their state before opening, and many states publish new business filings for free; city or county business license lists are often public too. They tell you a company was formed. They do not tell you whether a storefront opened, and they rarely include a phone number or category. If you only need "newly formed companies in my state", start there.</p>
 <p><strong>Google's <a href="https://developers.google.com/maps/documentation/places/web-service">Places API</a>.</strong> It has a free monthly allowance and returns ratings, review counts and websites, but it has no opening date or newness filter. You would page through every place in a category, keep the ones with few reviews and no photos, and score them yourself. That is a reasonable weekend project, and you will hit the paid tiers quickly on a large city.</p>
-<p>The <a href="https://apify.com/transparent_meteorite/google-maps-new-business-radar?fpr=rnmakg">Google Maps New Business Radar</a>, an Apify actor I maintain, does that scan and scoring from the public Maps website and returns only the places that look new.</p>
+<p>The <a href="https://apify.com/transparent_meteorite/google-maps-new-business-radar?fpr=rnmakg" rel="sponsored noopener">Google Maps New Business Radar</a>, an Apify actor I maintain, does that scan and scoring from the public Maps website and returns only the places that look new.</p>
 <h2>How newness is scored</h2>
 <p>Each place gets a score from 0 to 100 built from public signals on its listing:</p>
 <ul>
@@ -139,4 +139,4 @@ python new_businesses.py --category dentist &quot;hair salon&quot; --location &q
 </ul>
 <hr />
 <p><em>Disclosure: I build and maintain the Google Maps New Business Radar on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. The figures come from real actor rows dated 14 October 2026; the code on this page was checked on 5 December 2026 against those saved rows, not against a new live run.</em></p>
-</body></html>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>

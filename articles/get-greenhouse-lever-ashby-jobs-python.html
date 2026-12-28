@@ -68,7 +68,7 @@ ramp 185 open roles, newest posted 2026-12-08
 <p>Salary is worse: each vendor exposes pay differently (when the company fills it in at all), often only inside the job description text.</p>
 <p>Option A is the right call when you track a handful of companies on one or two vendors. It gets harder as the list grows. You have to know which ATS each company uses and its exact board name, Workable, SmartRecruiters and Recruitee each add their own shapes, and some companies run their own careers site with no ATS API at all.</p>
 <h2>Option B: many companies, seven ATS sources, one schema</h2>
-<p>The <a href="https://apify.com/transparent_meteorite/ats-open-roles?fpr=rnmakg">ATS Jobs Scraper</a> takes a list of company names or career-site URLs, works out which system each one uses, and returns one normalized row per job from Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee, plus career pages that publish schema.org <code>JobPosting</code> data. You call it with the official <code>apify-client</code> package:</p>
+<p>The <a href="https://apify.com/transparent_meteorite/ats-open-roles?fpr=rnmakg" rel="sponsored noopener">ATS Jobs Scraper</a> takes a list of company names or career-site URLs, works out which system each one uses, and returns one normalized row per job from Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee, plus career pages that publish schema.org <code>JobPosting</code> data. You call it with the official <code>apify-client</code> package:</p>
 <pre><code class="language-python">import os
 from apify_client import ApifyClient
 
@@ -202,9 +202,9 @@ Ramp     Customer Experience Associate - London         39,000- 43,000 GBP / yea
 <li><strong>Only what the company posts.</strong> If a company does not list a role on its board, or lists it only on LinkedIn, it is not here. Some companies keep evergreen postings open for months.</li>
 <li><strong>Locations are free text.</strong> Each company writes its own: Stripe lists some roles as "N/A", and SmartRecruiters can return "Sydney, , Australia" when the region is blank. Normalize before you group by city.</li>
 <li><strong>Departments are company-specific.</strong> Stripe prefixes cost-center numbers ("8412 Subscriptions"); Blueground files most roles under "Shared Services". Map them to your own categories if you compare companies.</li>
-<li><strong>Workday is separate.</strong> Large enterprises often use Workday, which has a different API. A companion <a href="https://apify.com/transparent_meteorite/workday-jobs-scraper?fpr=rnmakg">Workday Jobs Scraper</a> covers those boards.</li>
+<li><strong>Workday is separate.</strong> Large enterprises often use Workday, which has a different API. A companion <a href="https://apify.com/transparent_meteorite/workday-jobs-scraper?fpr=rnmakg" rel="sponsored noopener">Workday Jobs Scraper</a> covers those boards.</li>
 <li><strong>Respect the source.</strong> These are public endpoints meant for job distribution. Keep request rates modest and use the data for research, job search or market analysis, not to repost listings as your own.</li>
 </ul>
 <hr />
 <p><em>Disclosure: I build and maintain the ATS Jobs Scraper on Apify. It is a paid, pay-per-result actor, and the Apify links on this page include my referral code. This guide was drafted with AI assistance. Option A was run on 8 December 2026; the Option B figures come from a saved run of 5 October 2026.</em></p>
-</body></html>
+<p class="aff-disclosure" style="font-size:.8em;opacity:.75;text-align:center;margin:1em 0;padding:0 16px">Some links are affiliate links. We may earn a commission, at no extra cost to you.</p></body></html>
