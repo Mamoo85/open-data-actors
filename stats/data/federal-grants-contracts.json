@@ -69,6 +69,75 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 60,
+   "dateColumn": "postedDate",
+   "oldest": "2020-10-15",
+   "newest": "2026-12-18",
+   "numeric": {
+    "column": "amountCeiling",
+    "withValue": 29,
+    "min": 85000.0,
+    "median": 700000.0,
+    "max": 900000000.0,
+    "sum": 1005942918.0
+   },
+   "top": {
+    "agencyCode": [
+     [
+      "HHS-NIH11",
+      39
+     ],
+     [
+      "NSF",
+      5
+     ],
+     [
+      "DOS-TUN",
+      3
+     ],
+     [
+      "DOE-ID",
+      2
+     ],
+     [
+      "DOS-ITA",
+      2
+     ],
+     [
+      "DOS-PHL",
+      1
+     ],
+     [
+      "DOD-WHS",
+      1
+     ],
+     [
+      "DOS-SA",
+      1
+     ]
+    ],
+    "recordType": [
+     [
+      "opportunity",
+      60
+     ]
+    ],
+    "status": [
+     [
+      "posted",
+      52
+     ],
+     [
+      "forecasted",
+      8
+     ]
+    ]
+   },
+   "topMetric": "count"
   }
  }
 }

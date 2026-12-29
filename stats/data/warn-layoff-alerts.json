@@ -69,6 +69,67 @@
     ]
    },
    "topMetric": "sum:layoff_count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 60,
+   "dateColumn": "notice_date",
+   "oldest": "2026-09-01",
+   "newest": "2026-12-18",
+   "numeric": {
+    "column": "layoff_count",
+    "withValue": 60,
+    "min": 1.0,
+    "median": 60.0,
+    "max": 1037.0,
+    "sum": 5740.0
+   },
+   "top": {
+    "state": [
+     [
+      "TX",
+      4055.0
+     ],
+     [
+      "CA",
+      1685.0
+     ]
+    ],
+    "layoff_type": [
+     [
+      "Layoff Permanent",
+      22
+     ],
+     [
+      "Closure Permanent",
+      7
+     ]
+    ],
+    "county": [
+     [
+      "Los Angeles",
+      7
+     ],
+     [
+      "Santa Clara",
+      7
+     ],
+     [
+      "San Diego",
+      5
+     ],
+     [
+      "Dallas",
+      4
+     ],
+     [
+      "Bexar",
+      4
+     ]
+    ]
+   },
+   "topMetric": "sum:layoff_count"
   }
  }
 }

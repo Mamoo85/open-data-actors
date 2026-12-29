@@ -49,6 +49,50 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 60,
+   "dateColumn": "meetingDate",
+   "oldest": "2026-12-22",
+   "newest": "2026-12-23",
+   "top": {
+    "matterType": [
+     [
+      "Resolution",
+      45
+     ],
+     [
+      "Bill",
+      2
+     ]
+    ],
+    "body": [
+     [
+      "Mayor-Council",
+      32
+     ],
+     [
+      "Governance and Intergovernmental Relations",
+      20
+     ],
+     [
+      "Finance and Business",
+      3
+     ],
+     [
+      "Community Planning and Housing",
+      3
+     ],
+     [
+      "Health and Safety",
+      2
+     ]
+    ],
+    "voteResult": []
+   },
+   "topMetric": "count"
   }
  }
 }

@@ -69,6 +69,63 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 30,
+   "dateColumn": "postedOn",
+   "oldest": "2026-12-23",
+   "newest": "2026-12-29",
+   "numeric": {
+    "column": "salaryMin",
+    "withValue": 6,
+    "min": 50000.0,
+    "median": 169425.0,
+    "max": 218400.0,
+    "sum": 921750.0
+   },
+   "top": {
+    "remoteType": [
+     [
+      "Office - Flexible",
+      6
+     ],
+     [
+      "Office Tech-Flexible",
+      4
+     ],
+     [
+      "Remote",
+      1
+     ],
+     [
+      "Remote Home-Based",
+      1
+     ]
+    ],
+    "timeType": [
+     [
+      "Full time",
+      11
+     ]
+    ],
+    "country": [
+     [
+      "United States of America",
+      7
+     ],
+     [
+      "India",
+      3
+     ],
+     [
+      "Germany",
+      1
+     ]
+    ]
+   },
+   "topMetric": "count"
   }
  }
 }

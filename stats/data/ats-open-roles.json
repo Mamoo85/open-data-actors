@@ -89,6 +89,91 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 40,
+   "dateColumn": "postedAt",
+   "oldest": "2026-12-10",
+   "newest": "2026-12-23",
+   "numeric": {
+    "column": "salaryMin",
+    "withValue": 37,
+    "min": 48.0,
+    "median": 144000.0,
+    "max": 385000.0,
+    "sum": 5729248.0
+   },
+   "top": {
+    "department": [
+     [
+      "CS",
+      12
+     ],
+     [
+      "Sales",
+      8
+     ],
+     [
+      "Engineering",
+      6
+     ],
+     [
+      "Marketing",
+      6
+     ],
+     [
+      "Intern",
+      2
+     ],
+     [
+      "Finance",
+      2
+     ],
+     [
+      "EX",
+      1
+     ],
+     [
+      "Geos",
+      1
+     ]
+    ],
+    "ats": [
+     [
+      "greenhouse",
+      20
+     ],
+     [
+      "ashby",
+      20
+     ]
+    ],
+    "seniority": [
+     [
+      "manager",
+      13
+     ],
+     [
+      "mid",
+      11
+     ],
+     [
+      "lead",
+      8
+     ],
+     [
+      "senior",
+      4
+     ],
+     [
+      "intern",
+      2
+     ]
+    ]
+   },
+   "topMetric": "count"
   }
  }
 }

@@ -89,6 +89,95 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 60,
+   "dateColumn": "filingDate",
+   "oldest": "2026-12-28",
+   "newest": "2026-12-28",
+   "numeric": {
+    "column": "totalOfferingAmount",
+    "withValue": 60,
+    "min": 40000.0,
+    "median": 33743637.0,
+    "max": 999000000000.0,
+    "sum": 4929919883767.0
+   },
+   "top": {
+    "industryGroup": [
+     [
+      "Other Real Estate",
+      16
+     ],
+     [
+      "Other",
+      14
+     ],
+     [
+      "Other Technology",
+      9
+     ],
+     [
+      "REITS and Finance",
+      8
+     ],
+     [
+      "Commercial",
+      6
+     ],
+     [
+      "Investing",
+      2
+     ],
+     [
+      "Manufacturing",
+      2
+     ],
+     [
+      "Business Services",
+      1
+     ]
+    ],
+    "issuerState": [
+     [
+      "GA",
+      25
+     ],
+     [
+      "CO",
+      9
+     ],
+     [
+      "CA",
+      6
+     ],
+     [
+      "TX",
+      3
+     ],
+     [
+      "NC",
+      3
+     ]
+    ],
+    "entityType": [
+     [
+      "Limited Liability Company",
+      43
+     ],
+     [
+      "Corporation",
+      16
+     ],
+     [
+      "Limited Partnership",
+      1
+     ]
+    ]
+   },
+   "topMetric": "count"
   }
  }
 }

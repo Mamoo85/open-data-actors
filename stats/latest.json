@@ -1,184 +1,172 @@
 {
- "month": "2026-10",
- "generatedAt": "2026-10-13",
+ "month": "2026-12",
+ "generatedAt": "2026-12-29",
  "stats": {
   "warn-layoff-alerts": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "notice_date",
-   "oldest": "2026-06-16",
-   "newest": "2026-10-06",
+   "oldest": "2026-09-01",
+   "newest": "2026-12-18",
    "numeric": {
     "column": "layoff_count",
     "withValue": 60,
     "min": 1.0,
-    "median": 5.0,
-    "max": 1279.0,
-    "sum": 3817.0
+    "median": 60.0,
+    "max": 1037.0,
+    "sum": 5740.0
    },
    "top": {
     "state": [
      [
-      "CA",
-      3483.0
+      "TX",
+      4055.0
      ],
      [
-      "TX",
-      334.0
+      "CA",
+      1685.0
      ]
     ],
     "layoff_type": [
      [
       "Layoff Permanent",
-      43
+      22
      ],
      [
       "Closure Permanent",
-      8
-     ],
-     [
-      "Closure Temporary",
-      5
-     ],
-     [
-      "Layoff Not known at this time",
-      2
+      7
      ]
     ],
     "county": [
      [
       "Los Angeles",
-      34
+      7
      ],
      [
-      "Ventura",
-      6
-     ],
-     [
-      "Alameda",
-      4
-     ],
-     [
-      "Kern",
-      3
+      "Santa Clara",
+      7
      ],
      [
       "San Diego",
-      2
+      5
+     ],
+     [
+      "Dallas",
+      4
+     ],
+     [
+      "Bexar",
+      4
      ]
     ]
    },
    "topMetric": "sum:layoff_count"
   },
   "fmcsa-new-carrier-leads": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "registered_date_iso",
-   "oldest": "2026-10-10",
-   "newest": "2026-10-12",
+   "oldest": "2025-05-21",
+   "newest": "2026-12-17",
    "numeric": {
     "column": "power_units",
-    "withValue": 60,
-    "min": 0.0,
+    "withValue": 59,
+    "min": 1.0,
     "median": 1.0,
-    "max": 6825.0,
-    "sum": 6916.0
+    "max": 3.0,
+    "sum": 71.0
    },
    "top": {
     "state": [
      [
       "TX",
-      6
-     ],
-     [
-      "NC",
-      6
-     ],
-     [
-      "MN",
-      5
-     ],
-     [
-      "FL",
-      5
-     ],
-     [
-      "GA",
-      4
-     ],
-     [
-      "NY",
-      3
+      8
      ],
      [
       "CA",
+      7
+     ],
+     [
+      "IL",
+      6
+     ],
+     [
+      "FL",
+      6
+     ],
+     [
+      "OH",
+      4
+     ],
+     [
+      "PA",
+      4
+     ],
+     [
+      "NJ",
       3
      ],
      [
-      "MI",
-      3
+      "VA",
+      2
      ]
     ],
     "carrier_operation_label": [
      [
       "Interstate",
-      41
+      57
      ],
      [
       "Intrastate (Non-Hazmat)",
-      19
+      2
      ]
     ],
     "fleet_size_class": [
      [
       "1-5 units",
-      24
+      47
      ],
      [
       "6-20 units",
-      23
-     ],
-     [
-      "21-100 units",
-      3
+      11
      ]
     ]
    },
    "topMetric": "count"
   },
   "federal-grants-contracts": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "postedDate",
    "oldest": "2020-10-15",
-   "newest": "2026-10-13",
+   "newest": "2026-12-18",
    "numeric": {
     "column": "amountCeiling",
-    "withValue": 26,
+    "withValue": 29,
     "min": 85000.0,
-    "median": 500000.0,
-    "max": 62500000.0,
-    "sum": 114497185.0
+    "median": 700000.0,
+    "max": 900000000.0,
+    "sum": 1005942918.0
    },
    "top": {
     "agencyCode": [
      [
       "HHS-NIH11",
-      42
+      39
      ],
      [
       "NSF",
       5
      ],
      [
-      "DOE-ID",
-      2
+      "DOS-TUN",
+      3
      ],
      [
-      "DOS-TUN",
+      "DOE-ID",
       2
      ],
      [
@@ -190,11 +178,11 @@
       1
      ],
      [
-      "DOS-ET",
+      "DOD-WHS",
       1
      ],
      [
-      "DOD-WHS",
+      "DOS-SA",
       1
      ]
     ],
@@ -218,38 +206,38 @@
    "topMetric": "count"
   },
   "city-council-agendas": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "meetingDate",
-   "oldest": "2026-10-06",
-   "newest": "2026-10-07",
+   "oldest": "2026-12-22",
+   "newest": "2026-12-23",
    "top": {
     "matterType": [
      [
       "Resolution",
-      37
+      45
      ],
      [
       "Bill",
-      6
+      2
      ]
     ],
     "body": [
      [
       "Mayor-Council",
-      31
+      32
      ],
      [
-      "Parks, Art and Culture",
+      "Governance and Intergovernmental Relations",
       20
      ],
      [
       "Finance and Business",
-      4
+      3
      ],
      [
-      "Governance and Intergovernmental Relations",
+      "Community Planning and Housing",
       3
      ],
      [
@@ -257,124 +245,119 @@
       2
      ]
     ],
-    "voteResult": [
-     [
-      "Pass",
-      17
-     ]
-    ]
+    "voteResult": []
    },
    "topMetric": "count"
   },
   "sec-form-d-funding-leads": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "filingDate",
-   "oldest": "2026-10-09",
-   "newest": "2026-10-09",
+   "oldest": "2026-12-28",
+   "newest": "2026-12-28",
    "numeric": {
     "column": "totalOfferingAmount",
-    "withValue": 57,
-    "min": 2132.0,
-    "median": 2250003.0,
-    "max": 238800000.0,
-    "sum": 855148060.0
+    "withValue": 60,
+    "min": 40000.0,
+    "median": 33743637.0,
+    "max": 999000000000.0,
+    "sum": 4929919883767.0
    },
    "top": {
     "industryGroup": [
      [
-      "Other",
+      "Other Real Estate",
       16
      ],
      [
+      "Other",
+      14
+     ],
+     [
       "Other Technology",
-      11
+      9
      ],
      [
-      "Other Real Estate",
-      7
-     ],
-     [
-      "Business Services",
-      6
-     ],
-     [
-      "Manufacturing",
-      4
-     ],
-     [
-      "Residential",
-      3
+      "REITS and Finance",
+      8
      ],
      [
       "Commercial",
-      3
+      6
      ],
      [
-      "Other Banking and Financial Services",
-      3
+      "Investing",
+      2
+     ],
+     [
+      "Manufacturing",
+      2
+     ],
+     [
+      "Business Services",
+      1
      ]
     ],
     "issuerState": [
      [
-      "CA",
-      13
+      "GA",
+      25
      ],
      [
-      "FL",
+      "CO",
       9
      ],
      [
-      "TX",
-      8
-     ],
-     [
-      "NY",
+      "CA",
       6
      ],
      [
+      "TX",
+      3
+     ],
+     [
       "NC",
-      2
+      3
      ]
     ],
     "entityType": [
      [
-      "Corporation",
-      31
+      "Limited Liability Company",
+      43
      ],
      [
-      "Limited Liability Company",
-      27
+      "Corporation",
+      16
      ],
      [
       "Limited Partnership",
-      2
+      1
      ]
     ]
    },
    "topMetric": "count"
   },
   "new-business-filings": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "filingDate",
-   "oldest": "2026-10-12",
-   "newest": "2026-10-13",
+   "oldest": "2026-12-22",
+   "newest": "2026-12-28",
    "top": {
     "entityType": [
      [
       "LLC",
-      51
+      44
      ],
      [
       "CORPORATION",
-      7
+      15
      ],
      [
       "NONPROFIT",
-      2
+      1
      ]
     ],
     "state": [
@@ -409,106 +392,114 @@
    "topMetric": "count"
   },
   "building-permits-leads": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
    "records": 60,
    "dateColumn": "issueDate",
-   "oldest": "2026-10-08",
-   "newest": "2026-10-12",
+   "oldest": "2026-12-22",
+   "newest": "2026-12-23",
    "numeric": {
     "column": "valuation",
     "withValue": 42,
     "min": 0.0,
-    "median": 11843.0,
-    "max": 69876675.0,
-    "sum": 75199464.0
+    "median": 53476.0,
+    "max": 2700000.0,
+    "sum": 12608009.05
    },
    "top": {
     "permitType": [
      [
-      "EXPRESS PERMIT PROGRAM",
-      20
-     ],
-     [
-      "Mechanical Permit",
+      "RENOVATION/ALTERATION",
       16
      ],
      [
-      "Building - Addition/Alteration",
-      12
+      "ELEVATOR EQUIPMENT",
+      10
      ],
      [
-      "Building - New",
-      4
-     ],
-     [
-      "Roof",
-      3
+      "Electrical Permit",
+      10
      ],
      [
       "Building Permit",
-      2
+      5
      ],
      [
-      "Demolition",
-      1
+      "Building - Tenant Improvment",
+      4
      ],
      [
       "Plumbing Permit",
-      1
+      4
+     ],
+     [
+      "EXPRESS PERMIT PROGRAM",
+      4
+     ],
+     [
+      "Building - Addition/Alteration",
+      3
      ]
     ],
     "city": [
      [
       "Chicago",
-      20
-     ],
-     [
-      "Seattle",
-      20
+      32
      ],
      [
       "Austin",
       20
+     ],
+     [
+      "Seattle",
+      8
      ]
     ],
     "status": [
      [
       "ACTIVE",
-      20
-     ],
-     [
-      "Issued",
-      20
+      22
      ],
      [
       "Active",
-      20
+      18
+     ],
+     [
+      "Issued",
+      8
+     ],
+     [
+      "Final",
+      1
+     ],
+     [
+      "Inactive Pending Revision",
+      1
      ]
     ]
    },
    "topMetric": "count"
   },
   "developer-signals": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
-   "records": 49,
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 52,
    "dateColumn": "createdAt",
-   "oldest": "2026-07-20",
-   "newest": "2026-10-13",
+   "oldest": "2026-10-01",
+   "newest": "2026-12-29",
    "numeric": {
     "column": "points",
-    "withValue": 45,
+    "withValue": 48,
     "min": 1.0,
     "median": 2.0,
-    "max": 108.0,
-    "sum": 447.0
+    "max": 259.0,
+    "sum": 912.0
    },
    "top": {
     "source": [
      [
       "hackernews",
-      45
+      48
      ],
      [
       "npm",
@@ -522,7 +513,7 @@
     "recordType": [
      [
       "story",
-      45
+      48
      ],
      [
       "package",
@@ -532,77 +523,77 @@
     "kind": [
      [
       "showHn",
-      26
+      25
      ],
      [
       "story",
-      17
+      16
      ],
      [
       "askHn",
-      2
+      6
+     ],
+     [
+      "launchHn",
+      1
      ]
     ]
    },
    "topMetric": "count"
   },
   "ats-open-roles": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
-   "records": 60,
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 40,
    "dateColumn": "postedAt",
-   "oldest": "2026-09-28",
-   "newest": "2026-10-13",
+   "oldest": "2026-12-10",
+   "newest": "2026-12-23",
    "numeric": {
     "column": "salaryMin",
-    "withValue": 34,
-    "min": 39000.0,
-    "median": 174000.0,
-    "max": 377000.0,
-    "sum": 5693000.0
+    "withValue": 37,
+    "min": 48.0,
+    "median": 144000.0,
+    "max": 385000.0,
+    "sum": 5729248.0
    },
    "top": {
     "department": [
      [
+      "CS",
+      12
+     ],
+     [
       "Sales",
-      9
-     ],
-     [
-      "Software Engineering",
-      7
-     ],
-     [
-      "Business Development",
-      6
+      8
      ],
      [
       "Engineering",
       6
      ],
      [
-      "Product",
-      5
-     ],
-     [
-      "Markets and Subscriber Growth",
-      4
-     ],
-     [
       "Marketing",
-      3
+      6
      ],
      [
-      "Advertising",
-      3
+      "Intern",
+      2
+     ],
+     [
+      "Finance",
+      2
+     ],
+     [
+      "EX",
+      1
+     ],
+     [
+      "Geos",
+      1
      ]
     ],
     "ats": [
      [
       "greenhouse",
-      20
-     ],
-     [
-      "lever",
       20
      ],
      [
@@ -612,92 +603,80 @@
     ],
     "seniority": [
      [
-      "mid",
-      21
-     ],
-     [
       "manager",
-      16
+      13
      ],
      [
-      "lead",
+      "mid",
       11
      ],
      [
-      "senior",
-      10
+      "lead",
+      8
      ],
      [
-      "director",
-      1
+      "senior",
+      4
+     ],
+     [
+      "intern",
+      2
      ]
     ]
    },
    "topMetric": "count"
   },
   "workday-jobs-scraper": {
-   "month": "2026-10",
-   "pulledAt": "2026-10-13",
-   "records": 60,
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 30,
    "dateColumn": "postedOn",
-   "oldest": "2026-05-18",
-   "newest": "2026-10-13",
+   "oldest": "2026-12-23",
+   "newest": "2026-12-29",
    "numeric": {
     "column": "salaryMin",
-    "withValue": 7,
-    "min": 54500.0,
-    "median": 117400.0,
-    "max": 197300.0,
-    "sum": 971400.0
+    "withValue": 6,
+    "min": 50000.0,
+    "median": 169425.0,
+    "max": 218400.0,
+    "sum": 921750.0
    },
    "top": {
     "remoteType": [
      [
-      "Remote",
-      9
+      "Office - Flexible",
+      6
      ],
      [
       "Office Tech-Flexible",
-      3
+      4
      ],
      [
-      "Office - Flexible",
-      3
-     ],
-     [
-      "Remote Home-Based",
+      "Remote",
       1
      ],
      [
-      "Office - Based",
+      "Remote Home-Based",
       1
      ]
     ],
     "timeType": [
      [
       "Full time",
-      20
+      11
      ]
     ],
     "country": [
      [
       "United States of America",
-      12
+      7
      ],
      [
       "India",
-      2
+      3
      ],
      [
-      "Vietnam",
-      1
-     ],
-     [
-      "Poland",
-      1
-     ],
-     [
-      "China",
+      "Germany",
       1
      ]
     ]

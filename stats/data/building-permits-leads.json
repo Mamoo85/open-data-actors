@@ -81,6 +81,95 @@
     ]
    },
    "topMetric": "count"
+  },
+  "2026-12": {
+   "month": "2026-12",
+   "pulledAt": "2026-12-29",
+   "records": 60,
+   "dateColumn": "issueDate",
+   "oldest": "2026-12-22",
+   "newest": "2026-12-23",
+   "numeric": {
+    "column": "valuation",
+    "withValue": 42,
+    "min": 0.0,
+    "median": 53476.0,
+    "max": 2700000.0,
+    "sum": 12608009.05
+   },
+   "top": {
+    "permitType": [
+     [
+      "RENOVATION/ALTERATION",
+      16
+     ],
+     [
+      "ELEVATOR EQUIPMENT",
+      10
+     ],
+     [
+      "Electrical Permit",
+      10
+     ],
+     [
+      "Building Permit",
+      5
+     ],
+     [
+      "Building - Tenant Improvment",
+      4
+     ],
+     [
+      "Plumbing Permit",
+      4
+     ],
+     [
+      "EXPRESS PERMIT PROGRAM",
+      4
+     ],
+     [
+      "Building - Addition/Alteration",
+      3
+     ]
+    ],
+    "city": [
+     [
+      "Chicago",
+      32
+     ],
+     [
+      "Austin",
+      20
+     ],
+     [
+      "Seattle",
+      8
+     ]
+    ],
+    "status": [
+     [
+      "ACTIVE",
+      22
+     ],
+     [
+      "Active",
+      18
+     ],
+     [
+      "Issued",
+      8
+     ],
+     [
+      "Final",
+      1
+     ],
+     [
+      "Inactive Pending Revision",
+      1
+     ]
+    ]
+   },
+   "topMetric": "count"
   }
  }
 }
